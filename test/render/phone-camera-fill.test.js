@@ -81,14 +81,13 @@ describe('prep camera on a short viewport (fill)', () => {
     }
   });
 
-  test('PHONE_FILL_MAX_H is the css/devices.css phone breakpoint (one decision, not two)', () => {
+  test('PHONE_FILL_MAX_H stays the fill threshold; upstream 0.4.x dropped the fork short-phone HUD block', () => {
     const css = read('public/css/devices.css');
     const gate = `@media (max-height: ${PHONE_FILL_MAX_H}px) and (pointer: coarse), `
       + `(max-height: ${PHONE_FILL_MAX_H}px) and (any-pointer: coarse) {`;
-    assert.ok(css.includes(gate), 'the phone HUD block is gated on PHONE_FILL_MAX_H');
-    // …and it is the block that shortens the top band the prep camera pays for, while leaving the shop bar alone
-    const block = css.slice(css.indexOf(gate), css.indexOf('/* ---- 4. misc'));
-    assert.match(block, /\.gm__bonds \{ top: [\d.]+rem; \}/);
-    assert.doesNotMatch(block, /\.scard, \.lvcard \{ height/, 'the shop cards keep their design height on phones');
+    // the fork's section 5 (bond strip top 1.30rem, larger phone discs, the count badge) is superseded: the official
+    // bond frames are .74rem slots/.52rem discs directly in bond.css, so there is no separate phone HUD block any more
+    assert.ok(!css.includes(gate), 'the old short-phone HUD block is gone');
+    assert.match(read('public/css/screens/bond.css'), /\.bslot \{ position: relative; display: flex; flex-direction: column; align-items: center; width: \.74rem; padding-top: \.18rem; \}/);
   });
 });

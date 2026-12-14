@@ -4,6 +4,52 @@ Part of [DESIGN.md](../DESIGN.md) (the index; section numbers are global).
 
 **Changelog** (for runtimes reading the files; newest first)
 
+* **2026-11-26 — the projectiles a buff template fires, `--fx-units` (round 85, history §37.354)**; no version change,
+  fields added only. (1) A buff template's action graph that fires a projectile (an EmitProjectile… node's
+  `_projectileKey`: EmitProjectile, EmitProjectileToTileUseSelector, EmitDirectionalMapEdgeProjectileVolley, …; not a
+  node that only checks or follows a shot's key) adds it to the `projectiles` of the skill, talent or ability whose buff
+  carries the template (and the templates it creates) — §33.12 Skill. Until now such a skill listed none: 塔露拉 S3's
+  `skchr_oxi_3` gains `projectile_chr_oxi_s_3_heatwave` (oxi_s_3_wave's volley; main `oxi_skill_03_trail_01`, its
+  ProjectileActionBehaviour's hit `oxi_skill_03_hit_01` in `effects`), and those prefabs join the set. A full run links
+  every such template (65 in the client of 2026-11; 克莱门莎 S2, 冻河 S3, 达米农's talent, …). (2) `extract.py --only fx
+  --fx-units <id1,id2>` crawls the named units again into the current set (§33.1). (3) An additive run (`--fx-add-only`,
+  `--fx-units`) keeps the set's generic map entries and keys (FX_GENERIC entries added since join), and a bundle tree
+  with no `hot_update_list.json` of its own keeps the set's `source.client` / the file list's `client`.
+* **2026-10-16 — lingering areas: readings from the client's data and code, no format change (0.3.1, the maintainer's
+  report of 2026-10-16; history 0.3.1 §34.5)**. (1) A ground-placed effect's root (`ParticleEffect._spawnLocation` 5,
+  7, 17, 26, 35) sits on its point: the client's Effect._InitLocationFromEntity sets the root's localPosition to the
+  spawn location, so its authored `pos` is no offset (§33.4; the next entry extends this to every root) — 萨卡兹枯朽战士's `enemy_nhpbr_attack_range` is saved with
+  its root 10 tiles under the board. (2) An enemy's kit areas are its talents' and skills' projectiles and rows the
+  index writes without the moment they play (a death talent's projectile, a skill's second projectile, a castTarget row
+  of a skill its kit fires itself): §33.16 reads them for the sim's zone fx (ENEMY_FX_BINDINGS). (3) An enemy skill
+  whose root ability is an attack is that one attack: its kit fx drawn, its window's later attacks are the enemy's own
+  (§33.16 Enemy skills). (4) A talent loop created by a buff at its
+  tick in a mode (水遁忍者's RotateEffect) plays while that mode lasts (§33.16).
+* **2026-10-16 (2) — where an effect stands and how big its particles are, from the client's code and data, no format
+  change (0.3.1: the maintainer's report of 2026-10-16, history §34.6)**. (1) A prefab root's own transform is no part
+  of the effect: the client sets the root's position where it plays it, and a projectile's flying effect sits on the
+  projectile's body (§33.4); 203 prefabs have an authored root position — 安洁莉娜 S2's orbs were drawn 0.94 tile above
+  their path. (2) An effect at FOOT_POINT, HIT_POINT or HEAD_POINT takes the unit's Graphic tilt (−30° about X, its
+  skin animator's rotation), MUZZLE_POINT_WITHOUT_ROTATION, NONE, the ground spawns and an effect played at a map
+  position none (§33.2, §33.11): the effects authored standing (荒芜拉普兰德 S3's seal, 能天使 S3's light bars) stand facing
+  the camera. (3) A renderer's `m_Pivot` moves the particle by + pivot × size along its own axes, a stretched billboard
+  included: pivot.y × the particle's Y size along the velocity and pivot.x × its X size across, not along the stretched
+  length (§33.6). (4) A local-space particle is drawn at its scaling mode's scale as it is now, and a particle's size is × that scale per axis
+  whether or not its system has `size3D` (§33.5). (5) A projectile whose movement has `comeBack` flies back to its
+  source after its hit at the come-back speed toward the HitPoint as it is now (§33.12 Projectile). `delayAfterReached`
+  of 1 on the Paracurve / NarantS3 come-back projectiles is a flag; the wait is `delayTime` 0.01 s, under one sim tick,
+  and the visual turns back on the hit with the sim.
+
+* **2026-10-16 — readings corrected from the client's data and code, no format change (0.3.1: the 0.3.0 effects audit's
+  R18–R21 and its low-confidence observations; history 0.3.1)**. (1) A prefab's root node is active when the effect
+  plays, whatever its `active` (§33.4): 35 prefabs of the used set are saved with an inactive root. (2) A stretched
+  billboard runs the particle's Y size along its velocity and its X size across (§33.6). (3) An effect whose root
+  `static_offset` node lies deeper in the board than its anchor (`pos` z > 0) sorts its order-0 renderers behind the
+  units (§33.6). (4) A `VigilWolfEffectEmitter` row's `buffKey` is a buff its owner must hold when the row plays (§33.12
+  Mode attacks). (5) A token's skill record is its owner variant's (data/tokens.json, §33.16). (6) An AppearSkill's
+  `_overrideStartEffect` use is its unit's deploy effect (§33.12 roles, §33.16). (7) A CreateEffect action of an
+  ability (`…_actions CreateEffect` uses) may target the ability's target, which index v3 does not write (§33.16).
+
 * **2026-10-15 — the skin points' rotation (index.json `skins`, §33.12 Skin)**; no version change, fields added only:
   every point has `rot` (its local rotation, quaternion x y z w) and every point with a `bone` has `followRot` (its
   BoneFollower's `followBoneRotation`). 54 of the used set's 1,118 bone-followed points do not take their bone's
@@ -136,6 +182,7 @@ types, the enum constants with their values; method bodies are native code and n
 .venv/bin/python tools/local-extract/extract.py --only fx                        the Phase 1a sample (§33.13)
 .venv/bin/python tools/local-extract/extract.py --only fx --fx-set used          every effect the mode's units use
 .venv/bin/python tools/local-extract/extract.py --only fx --fx-keys k1,k2        named prefabs only (a dev aid)
+.venv/bin/python tools/local-extract/extract.py --only fx --fx-units id1,id2     named units again, into the current set
                                                  [--fx-jobs N]  worker processes (default up to 8)
 ```
 
@@ -184,7 +231,15 @@ Each JSON file starts with `format` (`fx-index`, `fx-textures`, `fx-prefab`, `fx
 1c `index.json` 2 and the meshes 2, since Phase 1d `index.json` 3 — the changelog says what changed). A full run
 (`sample` / `used`) rewrites the list and removes the files of an earlier run that are no longer listed; `--fx-keys`
 re-exports the named prefabs (and the keys they name) into the earlier set — their descriptors, index summaries and list
-entries are replaced, everything else stays (without an earlier set it writes a set of just those keys).
+entries are replaced, everything else stays (without an earlier set it writes a set of just those keys). `--fx-units`
+(round 85) crawls the named units (operator / enemy / token ids) again into the earlier set, which it needs: their
+`units`, the `skills` they hold and their `skins` records replace the earlier ones, a projectile record joins only when
+the set lacks it, and only the effect prefabs they name that the set lacks are exported (with the textures and meshes
+those use); every other unit, skill, projectile, prefab, texture, mesh and list entry stays, as in an `--fx-add-only`
+run (which crawls only the units the set lacks). Use it when an extractor change adds to units the set already has —
+round 85 linked the projectiles buff templates fire (changelog), and `--fx-units char_4247_oxi` brought 塔露拉 S3's into
+an existing set. In a shared asset tree, stage the run (`--out` / `--manifest` above) and copy only the files the live
+folder lacks (docs/ASSETS.md "Id scope").
 
 **Keys are case-insensitive.** Effect, projectile and skill keys are the bundles' container names, which are lower
 case; the client's own references mix cases (a `SwitchableBackEffect` names `chen2_skill_01_buff_02_B`). Every key the
@@ -487,7 +542,20 @@ renderers (its chararts' `Front` / `Back` / `Spine` MeshRenderers) sit on the De
 order 0, so an effect renderer on a lower layer, or on the Default layer with a negative order, is drawn before every
 unit — behind it (野鬃 S2's ring of lances at −3, a bubble's back half at −2; 5,637 of the used set's 34,061 enabled
 renderers) —, a positive order after them, and order 0 by distance with them. The web runtime draws the first kind in
-its pass under the units (`render/vfx/effect.js` `behindUnits`) along with the renderers lying flat on the ground.
+its pass under the units (`render/vfx/effect.js` `behindUnits`) along with the renderers lying flat on the ground,
+and — for order 0 — the renderers of an effect authored behind its unit: a root `static_offset` node deeper in the
+board than the anchor (`pos` z > 0; 50 prefabs of the used set — auras, the `*_back` halves, a slash for a unit
+facing up) puts the effect farther from the camera than the unit's tilted body, which lies at its feet's depth, so
+Unity draws it first (0.3.1: 瑕光 S3's horses, wings and halo, z +0.23 and 0.5–1.1 tiles behind her feet, covered her);
+a `static_offset` pulled forward (z < 0) or at 0 keeps the flat rule [ASSUMED: the units' renderers sort at their
+feet's depth; an effect whose depth comes from its children's positions alone is not generally judged].
+The verified exception is 魔王 S3's `cetsyr_skill_03_buff_01` / `beijing_01`: its +0.104 depth belongs to a nested
+`scale` helper while `static_offset` is zero. This standing background must not use the global ground pass: raised
+2D tile rows share the unit layer and would cover it. Only this mesh uses an owner-local `unitBack` draw node at
+the start of `UnitView.root`, sorting after that owner's platform and before its body. Each owner's items are sorted
+and batched independently; finished effects and destroyed owners release the node. Its authored order 0 and its
+siblings' original pass remain unchanged [ASSUMED: a scoped painter-order mapping, not full Unity distance sorting;
+history 0.4.0 §37.106].
 
 ### 33.7 Materials (`descriptor.materials[]`)
 
@@ -523,6 +591,15 @@ computations) is documented for the runtime developer in a reference kept outsid
 source never enters it. The common pattern: output = 2 × vertex colour × `_TintColor` × texture (a `_TintColor` of
 0.5 grey is neutral), Dissolve variants cut the alpha by a noise texture against `_Amount` with a soft `_BorderWidth`,
 Disturb variants offset the main UVs by a scrolled distortion texture.
+
+Since §37.456 (可露希尔's board trap, exported in this format into its theme group) three non-particle shaders of its
+parts have families of their own: `Torappu/Furni/Height-Dissolve` (`heightDissolve`: texture × `_Color`, faded in along
+the mesh's own y — opaque below `_DissolveAmount`, gone `_DissolveRange` above it; the fragment reads the object-space
+position `v_opos`, which the mesh kind passes and the quad / strip kinds set to their corner / zero),
+`Torappu/Scene/Trap/Shadow` (`trapLit`: texture × `_Color` × vertex colour × (`_Ambient` + `_Diffuse` · N·L), one fixed key
+light [ASSUMED]) and `Torappu/Furni/AlphaBlend(2Face)` (`basic`). A material whose first pass culls `Front` and second
+culls `Back` (the two-sided transparent idiom: back faces, then front faces) is drawn as one pass without culling; any
+other material keeps its first pass's cull [ASSUMED: faces are not sorted within that pass].
 
 ### 33.8 Textures (`textures.json`, `tex/`)
 
@@ -571,7 +648,11 @@ whole used set).
 ### 33.10 Animation clips (`descriptor.clips[]`, `node.animator`, `node.animation`)
 
 `node.animator` = `{ controller, clips: [clip index…], default, enabled, cullingMode, updateMode }`: the Animator plays
-`default` from time 0 when the effect starts (every effect controller of the sample has one clip). `node.animation`
+`default` from time 0 when the effect starts (every effect controller of the sample has one clip). An owner may switch an
+Animator's clip at run time (`Effect.playClip(node, clip)`: the clip restarts at 0 and the effect then lives until it is
+stopped, like a loop; `Effect.hideNode(node)` hides a subtree for good) — the board trap's state machine does (§37.456,
+render/vfx/boardTrap.js). Files outside the file list can be served by key through `FxLibrary.addSource(id, { prefabs,
+meshes, textures })` (a theme group's URLs; an imported pack's blob: pictures load through an `<img>`, not fetch). `node.animation`
 (legacy) = `{ clips, default, playAutomatically, wrapMode, enabled }`.
 
 ```
@@ -865,7 +946,8 @@ skills come from its own prefab, below):
 
 ```
 { rootClass, rootAbility,                     the skill root's class and ability (v2, below)
-  effects: [every key it names — its buff templates' included], projectiles: [key…],
+  effects: [every key it names — its buff templates' included],
+  projectiles: [key…],                        the ones it names and the ones its buffs' templates fire (2026-11-26)
   mode: index into the owner's modes | null, modeBy?: 'data' | 'name',
   uses: [Use…], roles: { start?, loop?, range?, cast?, hit?, end?, ready?, trigger?, other?: [key…] },
   unclassified: [keys found in the prefab that no use places],
@@ -940,8 +1022,11 @@ value, an extra event group) whose field says nothing about time, placed by thei
 
 `mode` is the owner's mode the skill switches to — its attacks then use that mode's cast / hit effects (and its
 projectile): `modeBy: 'data'` when the skill's data say it (the blackboard `mode` of a `switch_mode*` buff, a
-`ToggleSkill`'s `_switchToMode`), `'name'` when the owner has a mode named after the skill (`S<n>` for `skchr_…_<n>`,
-case-insensitive; where both exist they agree in 204 of 210 skills). So a runtime plays, on the sim's events: skill
+`ToggleSkill`'s `_switchToMode`), `'name'` when the owner has a mode named exactly `s<n>` (any case) for
+`skchr_…_<n>` or `sktok_…_<n>` (a suffixed name such as `S3_1` or `S2_Sub` is not it; where both a stored index and
+the name exist they agree in 204 of 210 skills). A use whose `from` starts with `trigger ` is an ability a template
+of that skill prefab triggers: it is not a start / loop / range of the whole skill, and only a binding plays it.
+So a runtime plays, on the sim's events: skill
 start → `roles.start` (+ `range`), while active → `roles.loop` on `on` (default the owner) and the attacks of
 `modes[mode]`, each hit → `roles.hit` (+ the mode's hit / projectile effects), skill end → `roles.end` (and stops the
 loops). The web runtime reads `uses` (not the flat `roles`) through `render/vfx/skills.js` and plays them as §33.16
@@ -1216,7 +1301,49 @@ index.json — version 1 and the version 2 fields (§33.12, §33.15; Phase 3c) �
   attack's cast and range rows [ASSUMED]), and it ends — its loops stop, its end plays — once the anim leaves SKILL and
   its time is over (the event's `dur`, else 0.3 s [ASSUMED]), or on the enemy's death or leak. A use's `mode` picks the
   copy of the enemy's current mode; `inModes` is not needed. Not drawn: the skill's effects on others (`on: 'targets'`:
-  no event names them).
+  no event names them). A skill whose root ability is an attack (`rootAbility` …Attack: RangedAttack, MeleeAttack) is
+  that one attack: once the kit's own fx stood for it (an Enemies' areas binding below drew in its window), the enemy's
+  attacks in the rest of the window are its normal ones (0.3.1, history §34.5: the 'cast' of 鼠王's 【沙狱】 carries the
+  debuff's 15 s, and every attack of the boss in it played the sandstorm `mousek_skill_02_range` on its target; a skill
+  whose attack is a later 'atk' — 暴鸰's bomb, 0.27 s after its 'cast' — keeps the window's rows for it) [ASSUMED: the
+  window's `dur` is then the skill's effect's, not a time the attacks change].
+* **Enemies' areas** (0.3.1, the maintainer's report of 2026-10-16, history §34.5; `skills.js ENEMY_FX_BINDINGS`,
+  `skillfx.js _enemyFx`): a zone names no source (`content/enemies/helpers.js zone`: ['fx', 'zone', x, y,
+  { r, dur, kind }]) except 【污染秽蚀】, whose fx carries `pollution`'s src (display only). A binding by the enemy's unit
+  key says how its fx finds the enemy — `id`; `died`: one of that key that died in the fx's frame within OWNER_NEAR (1)
+  tile of its point (a death zone: the sim makes it in the death hook, after the 'die'); `cast`: one whose skill (its
+  prefabKey) was cast in that frame (castSlot comes in the same tick); `near`: a standing one within OWNER_NEAR of it;
+  `any`: the kind is that enemy's alone; `shell`: a shell a `shell` binding took at the fx's point (its landing). Tried
+  as: the unit the zone's id names, then a death within OWNER_NEAR, then a cast the zone does not name, then a unit at
+  the point, then the kind alone [ASSUMED: a zone with no id belongs to the death at the point, else to the cast]. A
+  binding that draws nothing does not claim the fx. A zone plays its prefabs at the fx's point on the ground, the looping
+  ones for its `dur`: 萨卡兹枯朽战士 / 组长's death pool (PollutedDie's
+  `projectile_enemy_nhpbr_polluted`, whose `toTargetOnStart` `enemy_nhpbr_attack_range` loops until the projectile stops
+  — its life the blackboard's `projectile_life_time`), 萨卡兹枯朽战车 / 尖端's 秽蚀轰击 pool (AttackPolluted's
+  `projectile_enemy_nhtank_polluted` reached `enemy_nhtank_attack_range`; the zone's id keeps it when a warrior also died
+  on that tile), 假想敌：蚀裂's cloud on its killer (`projectile_enemy_actoxi` reached `enemy_actoxi_idle`), 咸鳞汁推荐者's
+  barrel zone (BlockedBoom's `projectile_enemy_wintun_range` reached `enemy_wintun_range`), 鼠王's 【沙狱】 (the
+  castTarget row `mousek_skill_02_range` — the sandstorm, a one-shot of 21 s — once on the target). An aura's tick its
+  talent loops stand for (talentfx.js draws them: 深溟巢涌者's 'pulse' — AOE —, 鼎沸's 'boil' — aoe —) skips the
+  procedural pulse, and one unclaimed HP hit in that frame on a unit inside the sim radius that no attack owns plays the
+  aura's buff effects on it (each aura takes at most one per unit, and that hit is offered to every aura in the frame
+  [ASSUMED]: the talent's uses `on: 'targets'` — a trigger once, `enemy_dsubrl_attack_hit`; a loop held AURA_HOLD_S
+  (1.25 s) past the last tick, `enemy_cjhot_debuff`) instead of the procedural spark. A unit past the radius keeps its
+  spark. A mode's loops: 水遁忍者's spin ('telegraph' of kind 'spin') plays its mode M1's RotateEffect loop
+  (`enemy_ymgtop_skill_01_buff_01`, a buff its template creates at its tick, which talents.js leaves unmapped) for its
+  record's `EndRotate.rotate_duration`, until 失衡's 'phase' spinStop or its death [ASSUMED: the loop lasts the sim's
+  spin]. A shell (GitHub #143, history §37.327): 帝国炮火先兆者 / 中枢先兆者's attack is an 'atk' of kind 'mortar' (the
+  wiring plays its cast row `enemy_emppnt_attack_01_start_02` only and flies nothing), a 'bombardShell' at the target's
+  spot (id = it, `t` = 3 s) and, t s later, a 'bombard' of kind 'emppnt' there with the damage. Its projectile
+  `projectile_enemy_emppnt` is an AttachToTarget with `_delayToStart` 3: the 'bombardShell' plays its `toTargetOnStart`
+  `enemy_emppnt_attack_01_start` (the crosshair 2.6 s, the light pillar 2.4 s) and its own effect
+  `enemy_emppnt_attack_01_trail` (root FxDelay 2.75 s, then its clip drops the missile from 5.27 tiles up in 0.27 s) at
+  the spot on the ground, held for `t` (`holdKey`) until the shell's 'bombard' — at most 0.5 s past it —, which plays the
+  reached `enemy_emppnt_attack_01_hit` there and stands for the shell's HP hit on each ally within its `r` (+ 0.25):
+  that ally's first HP hit in the landing's frame (`FxWiring.blasts`; heals and later hits keep their own effects)
+  [ASSUMED: the trail at the sim's spot with its root unturned]. The bound prefabs preload with the battle's units
+  (SkillFx.keys). Layer off, or the prefabs not installed: the procedural fx (a 'bombard' whose shell was drawn
+  procedurally stays procedural too).
 * **Summons' skills** (v2) play like an operator's.
 * **Talents and abilities (v3, Phase 3d)**: `render/vfx/talents.js` plans every talent node and ability of a unit with
   the skills' planner and binds it by `when`; `render/vfx/talentfx.js` plays it. In force: an operator's or a summon's
@@ -1235,7 +1362,8 @@ index.json — version 1 and the version 2 fields (§33.12, §33.15; Phase 3c) �
   while the unit stands, IMMEDIATELY once), a husk's revival ('revived') its ManualTriggerRebornTalent's `_effects`;
   then `reborn.mode`'s attacks; null — the sim fx its `triggers` name (a fatal blow, ON_BEFORE_TRY_SET_HP_ZERO:
   'substitute' / 'undying'; a stand-in buff's ON_BUFF_FINISH: 'swap' / 'dollEnd'; ON_SKILL_START: the skill's start;
-  ON_OWNER_BORN: the deploy), its rows once (a loop for 3 s [ASSUMED]); `attack` — only where a kit fx marks the
+  ON_OWNER_BORN: the deploy; the one point strike, `talents.js POINT_TRIGGERS`: 新约能天使's `angel2_t_1[target]` → the
+  sim's talent 'airstrike' fx, its attack plan's first hit group at the fx's spot — PR #861, 0.4.0 §37.19), its rows once (a loop for 3 s [ASSUMED]); `attack` — only where a kit fx marks the
   talent's attack ('extraAttack': 守林人's 受选之人 — the attack's casts on the owner, its hits on that attack's target), else
   nothing (8 roster nodes). The forms' modes come from the data (`talents.js formModes`: a RebornTalent's 'form2' →
   `reborn.mode`, a husk's modes, a 傀儡师's 'doll' → the mode its fatal-blow node switches to — 风丸 → Stand, whose attack
@@ -1318,10 +1446,32 @@ index.json — version 1 and the version 2 fields (§33.12, §33.15; Phase 3c) �
     flags — S2 `sleach_skill_02_flag_01` with its ground, S3 `sleach_skill_03_flag_01` with its range loops and its strike
     `sleach_skill_03_range_start_01` / `_02` (the flag model itself — a pole and a skinned cloth of the unported SimSpine
     shader, drawn through the basic fallback — does not show yet [open]).
+    Since 0.4.0 (history §37.202): 旅骨 S1 / S2's alchemy unit and 承曦格雷伊 S2's ball are the same kind of binding. The kit
+    lands the unit at once and emits no attack, so the binding's `fly` draws the projectile from the caster to the tile
+    (`projectile_chr_hbound_s1` / `_s2`, trail `hbound_trail_01`, speed 10; `projectile_chr_greyy2_s2`, trail
+    `greyy2_skill_02_trail`, speed 8). The looping reached effect (`hbound_skill1_range_01` / `hbound_skill2_range_01`,
+    `greyy2_skill_02_range`) is held for the zone's `dur` (`projectile_delay_time`). 旅骨's tick hits
+    (`hbound_skill1_hit_01` / `hbound_skill2_hit_01`, ON_BUFF_TRIGGER, not an onHit) play once per makeZone pulse at the
+    tile [ASSUMED: the client plays them on each enemy in the area; the sim sends no per-enemy fx]. 承曦格雷伊's
+    `greyy2_skill_02_hit_02` plays once when the flight lands; her later zones are the same ball, and the first mark
+    covers them. Since history §37.207 every alchemist's 炼金单元 plays its official effect: 锡人 S1 / S2 add their tick hits
+    (`tinman_skill_01_hit_01` / `tinman_skill_02_hit_01`, `hits`, once a second at the tile), and 引星棘刺 S2's unit — re-sent
+    every second under one zone `key` as it drifts and grows — is a `drift` binding: `thorn2_token_start` and the looping
+    `thorn2_skill_02_token` play once where it lands and follow the zone (playOn `follow` on a moved point); its growing
+    ring stays the procedural zone (the client scales `thorn2_skill_02_range` live; our layer has no live scale).
     A binding at 'point' lies on the field's tile there (OfficialFx ctx.heightAt; before, its owner's height — 锡人's
     flask on the road at his high ground's 0.42), and a flight whose projectile a binding of the shooter's places
     leaves its reached effects to it (SkillFx.bindsReached; before, 锡人's flask also played at the target's HitPoint
     where the drawn flight ended, for up to LOOP_TTL).
+    Since history §37.354 (round 85) a `lanes` binding flies a volley the kit moves itself from its one fx per volley:
+    塔露拉 S3's 'heatwave' (`dir`, `n` at her tile) flies `projectile_chr_oxi_s_3_heatwave`'s main
+    `oxi_skill_03_trail_01` along each lane of render/vfx/lanes.js — the client's oxi_s_3_wave
+    EmitDirectionalMapEdgeProjectileVolley: the rows across her facing (columns facing up / down), the window shifted
+    inside the field at its edge, each from up to 11 tiles behind her (`_maxBackDistance`) to wave_exit_distance past
+    the far edge, at the skill's wave_speed, on the ground plane (`_heightOverHighland` 0); its 'blast' (tag
+    `oxi:heatwave`, a binding's `tag` filter) plays the projectile's `oxi_skill_03_hit_01` where the kit's explosion is
+    and stops the shot whose drawn head is nearest (`ends` of a lanes binding, within `LANE_HIT_REACH` 1.25 tiles
+    [ASSUMED]). The sim sends no event per shot (one per tick would move the goldens' fx counts).
   - A kit fx kind the skill's own official effects stand for is skipped while the skill lasts (`FX_COVER`: on, its
     activation frame, `COVER_AFTER_S` = 1 s after its end [ASSUMED], or a binding of the owner still held) when the
     skill's plan has an installed prefab: 莫斯提马 S2's zone, 白面鸮 S2's and 流明 S1's heal fields (his: the skill's
@@ -1654,3 +1804,64 @@ Placement: 荒芜拉普兰德's wolves face forward on the bones' 87°; 洛洛's
 BoneFollower does not follow F_UVA_01's rotation — and lies flat). Not drawn: 澄闪's self-destruct (`projectile_chr_gdglow_funnel_s12_3` … — the kit's 'explode' keeps the
 procedural blast), a unit hidden while its owner is stunned (`setActiveFalseWhenPause`: no signal ties a unit's pause
 to a status).
+
+
+### Reported effects after 0.3.0 (§34.31, 2026-10-17)
+
+- **Wild Mane S2:** `CastEffectOptions.useFourDirectionalFace` selects the owner's deploy-direction vector for
+  FOUR_DIRECTION / ANY_DIR casts, independently of `directionType` (which selects a key slot). The unit's S2 cast
+  uses `wildmn_skill_02_start`, `directionType=0`, `useFourDirectionalFace=1`; its hit has both directional flags off.
+  The cast's ParticleEffect is FOUR_DIRECTION, GROUND_CENTER, mainDir RIGHT, with a rotation-Z helper authored at
+  90°. `ParticleEffect.FaceTo` replaces that helper rotation; it does not add another quarter-turn or left mirror.
+  The yellow/white `congci_add` / `congci_cl` quads have positive X pivots: §33.6's positive pivot displacement is
+  required (0.3.0 subtracted it, putting the streak behind the owner; the shared fix is already in §34.6).
+- **Yu S3:** `yuwall.js` interprets the installed source/root controllers. `YuS3EffectBehaviour.OnPlay` creates
+  `yu_skill3_range_01_root` per tile across the owner's row for UP/DOWN, column for LEFT/RIGHT.
+  `YuS3EffectWithEdgeBehaviour` offsets visible pieces by `_offset` (officially 0.4) along the facing direction;
+  horizontal pieces use `_effectWhenHorizontal`, vertical pieces use the left/right variant according to world X
+  relative to the battle camera. Adjacent invalid tiles receive the matching horizontal or vertical end caps
+  (first check 0.05 s, subsequent checks 2 s). No stretching one prefab over the whole board.
+  The source is EmptyEffect; `FinishEffectViaOwnerBuff` holds it for `yu_s_3[effect]`, so it is a skill-held composite,
+  including pending loads. Official `skill_table.skchr_yu_3.levels[*].duration` is 45 s. Skill off, owner death/removal
+  and battle reset stop all children. [ASSUMED] The remake's active field rectangle is the official controller's
+  valid map; the segments are drawn unclipped, the caps on the invalid tiles just past each end, as the maintainer's
+  official recording shows the whole crimson curtain (a world-space clip tried first left flat slivers, because some
+  vertex paths pass local positions as `v_wpos`). The procedural 2D/off fallback holds the same offset footprint until skill end;
+  its 0.16-tile ground-strip width and colour are [ASSUMED] presentation. `firewallBlock` places `yu_skill3_annex_01`
+  once at the eliminated bullet. `yu_skill3_annex_02` requires the ally buff's ON_TAKE_DAMAGE trigger: our sim
+  emits no matching event, so it remains unmapped and is never guessed from unrelated damage.
+- **Manifold:** official `token_10030_mlyss_wtrman` mode animation replacement pairs select A_Idle/A_Attack/A_Combat
+  for Melee and Melee_S3, B_Idle/B_Attack/B_Combat for Range. `UnitView` applies those roles in 2D and 3D and keeps
+  them through skill toggles/model loads; its form also selects the index's mode attack/combat effects. The existing
+  `copy {id,src}` event supplies the copied operator's position. [ASSUMED] If that cosmetic event was missed, or a split
+  clone has none, `atk` reconstructs Melee from `none`, Range from its projectile kind (the current sim's copyInto
+  contract); no change animation is replayed over an attack. This does not invent a recovery/c0 transition or a
+  summoner link. The sim exposes no token-owner skill window for `c2_skill_03_buff_01`; it remains conditional.
+
+Sources: local official v3 index/prefabs; `pkgrps/btl_pfb_tokens_0.ab` mode `_replaceAnimPairs` and
+`SwitchToMelee/Range`; `skill_table.json` (`skchr_wildmn_2`, `skchr_yu_3`, `skchr_mlyss_3`); official client
+`CastEffectOptions.CreateEffect`, `ParticleEffect.FaceTo`, `YuS3EffectBehaviour.OnPlay` and
+`YuS3EffectWithEdgeBehaviour` (addresses and replay evidence in history §34.31). No sim rules change.
+
+### MAP10 salt cannon
+
+`CannonFx` owns idle, birth, landing marker, cast, flight, ground explosion, per-unit hit and destruction effects.
+Battle effects follow the snapshot clock. The extractor reads explicit SpecialPoint0 / FixedMuzzle bindings and
+projectile references, updating the index while preserving other unit records. Existing installations must explicitly
+re-extract `scene/act3autochess_m10` and `fx`; no format-version bump is needed for these additional records.
+The original clip's first-pose muzzle registration remains a display adaptation; see the
+[source notes](../research/cannon-native-20261120.md).
+
+For an existing installation, re-extract the MAP10 scene, then merge the eleven named cannon prefabs and their
+unit bindings into the installed FX index:
+
+```sh
+python tools/local-extract/extract.py --game "/path/to/client" --only scene/act3autochess_m10
+python tools/local-extract/extract.py --game "/path/to/client" --only fx --fx-keys trap_cnnon_idle,trap_cnnon_start,trap_cnnon_attack_start,trap_cnnon_buff,trap_cnnon_lockon,trap_cnnon_trail_1,trap_cnnon_trail_2,trap_cnnon_explode_1,trap_cnnon_explode_2,trap_cnnon_explode_hit,trap_cnnon_destroyed
+```
+
+The named-key run preserves existing `used` entries. To rebuild the entire used set instead, use
+`--only fx --fx-set used`; bare `--only fx` defaults to the sample set.
+Preparation reuses battle idle and landing markers [ASSUMED]; it plays no cannon birth effect. Scouting a teammate's
+preparation board keeps its static devices, including after a stage rebuild or 2D/3D switch. Cannon death uses the
+native destruction effect, or the generic death fallback when it is unavailable, without crate-break debris.

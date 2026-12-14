@@ -117,7 +117,14 @@ test('the document table and buildSurface are the same rows', () => {
   // 0.3.0 is the release the surface was frozen at; 0.3.1 added rows without moving it (surface.js `added031`), as
   // docs/PLUGIN-API.md's `since` column records. No row may claim a release the table does not name.
   assert.equal(SURFACE_SINCE, '0.3.0');
-  assert.deepEqual([...new Set(rows.map((r) => r.since))].sort(), ['0.3.0', '0.3.1']);
+  assert.ok(rows.every((r) => ['0.3.0', '0.3.1', '0.4.0'].includes(r.since)));
+  assert.equal(rows.find(r => r.name === 'record.operator.origin').since, '0.3.1');
+  for (const name of ['manifest.field.offers', 'permission.offers', 'error.PLUGIN_OFFER_SHAPE', 'error.PLUGIN_OFFER_ROUNDS', 'error.PLUGIN_OFFER_REFERENCE']) {
+    assert.equal(rows.find(r => r.name === name).since, '0.3.1', name);
+  }
+  assert.deepEqual(PLUGIN_API, { current: 2, min: 1 });
+  for (const r of rows) assert.doesNotMatch(r.since, /-dev$/, `${r.name}: since names a release`);
+  assert.ok(rows.some((r) => r.since === SURFACE_SINCE), 'the frozen rows still name 0.3.0');
 });
 
 test('every closed-set member is a row, and the table has no extra name', () => {

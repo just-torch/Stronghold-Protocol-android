@@ -43,8 +43,7 @@
       "roomModes": [
         "solo",
         "coop"
-      ],
-      "default": true
+      ]
     },
     {
       "id": "act2autochess@V2_1",
@@ -75,6 +74,33 @@
         "solo",
         "coop"
       ]
+    },
+    {
+      "id": "act3autochess@V3_1",
+      "cs": "<cs:act3autochess@V3_1>",
+      "family": "regulation",
+      "label": "第三期上半",
+      "roomModes": [
+        "solo",
+        "coop"
+      ],
+      "i18n": [
+        "en"
+      ]
+    },
+    {
+      "id": "act3autochess@V3_1_1",
+      "cs": "<cs:act3autochess@V3_1_1>",
+      "family": "regulation",
+      "label": "第三期下半",
+      "roomModes": [
+        "solo",
+        "coop"
+      ],
+      "i18n": [
+        "en"
+      ],
+      "default": true
     }
   ]
 }

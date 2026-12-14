@@ -323,9 +323,9 @@ for (const elite of [false, true]) test(`runner: watched ${elite ? 'elite' : 'no
   assert.equal(diyRows('yanShip', h.ps('p_0').privateView()).some((x) => x.diy), false);
   for (const pid of ['p_0', 'p_1']) assert.deepEqual(h.m.handle(pid, { t: 'g.ready', ready: true }), { ok: true });
   h.runToPhase(PHASE.COMBAT, 1);
-  const p0Own = JSON.parse(JSON.stringify(h.lastTo('p_0', 'b.start'))); // p_0's own field, before any watch
-  assert.equal(p0Own.fieldId, 'n:p_0');
-  // watching a teammate while the own battle runs is allowed since the owner's request of 2026-10-17
+  const ownStart = structuredClone(h.lastTo('p_0', 'b.start'));
+  assert.equal(ownStart.fieldId, 'n:p_0'); // p_0's own field, before any watch
+  // watching a teammate while the own battle runs is allowed since the owner's request of 2026-10-17 (and upstream 0.4.x)
   assert.deepEqual(h.m.handle('p_0', { t: 'g.watch', fieldId: 'n:p_1' }), { ok: true });
   assert.equal(h.lastTo('p_0', 'b.start').fieldId, 'n:p_1');
   assert.deepEqual(h.m.handle('s_spec', { t: 'g.watch', fieldId: 'n:p_1' }), { ok: true });
@@ -363,7 +363,7 @@ for (const elite of [false, true]) test(`runner: watched ${elite ? 'elite' : 'no
   resumed.net.emit('b.start', JSON.parse(JSON.stringify(h.lastTo('s_spec', 'b.start'))));
   await resumed.settle();
   assertHuang(ownerBoard(resumed.store.get().match.field, 'p_1', resumed.runner.ownerOps('p_1')));
-  r.net.emit('b.start', p0Own);
+  r.net.emit('b.start', ownStart);
   await r.settle();
   assert.deepEqual(r.runner.ownerOps('p_1'), [], 'switching fields drops the other field\'s members');
   r.net.emit('b.start', start);

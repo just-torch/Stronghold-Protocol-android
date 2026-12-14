@@ -124,25 +124,16 @@ describe('9: the prep camera keeps the bench clear of the shop bar on phones in 
   test('HUD_REM mirrors the CSS it measures (bond strip bottom, shop bar top, the notched-phone rule)', () => {
     const game = read('public/css/screens/game.css');
     const shop = read('public/css/screens/game-shop.css');
-    // bond strip: the discs grew to .68rem with the count chip lifted ABOVE the ring (§21.38,
-    // "图标仍被激活人数挡住"). The strip's own box grew with them — `--bslot-disc + .02 + .15 × 1.1` = .865rem,
-    // not the `.52 + .05 + 1.5 × .14` box the original .52rem disc made; the fork starts it .09rem higher at
-    // 1.27rem (§21.36/§21.39, devices.css 1.30rem on phones) and the 44 px floor keeps the band above the discs.
-    assert.match(game, /\.gm__bonds \{ position: absolute; left: 1\.56rem; top: 1\.27rem;/);
-    assert.match(game, /\.bslot \{ position: relative; display: flex; flex-direction: column; align-items: center; width: \.86rem; --bslot-disc: \.68rem; \}/);
-    assert.match(game, /\.bslot \.bond \{ --disc: var\(--bslot-disc\); gap: \.02rem; \}/);
-    assert.match(game, /\.bslot \.bond__name \{ font-size: \.15rem; font-weight: 500; line-height: 1\.1;/);
-    // the badge rides above the tier ring (whose outer edge is at .082 of the disc): the lift clears it, and its right
-    // edge sits on the disc's right edge (the slot's margin), so it belongs to the disc under it at any slot width
-    assert.match(game, /\.bslot__count \{\n {2}position: absolute; bottom: calc\(100% \+ var\(--bslot-disc\) \* \.12\); right: calc\(\(100% - var\(--bslot-disc\)\) \/ 2\);/);
-    assert.ok(!/\.bslot__count \{\n {2}position: absolute; top:/.test(game), 'the badge no longer hangs over the disc');
-    // #678's scroller and its 44 px arrows are gone (the strip is capped with +N); the 44 px floor stays in HUD_REM as
-    // the slot's own minimum on phones, where `.68rem` is only 27 px.
-    assert.match(game, /\.gm__bonds \.bstrip \{[^}]*padding: \.08rem 0; margin: -\.08rem 0;/);
-    assert.ok(!/bstrip-scroll__arrow/.test(game), 'no scroll arrows in the strip');
-    assert.equal(HUD_REM.bondStripTop, 1.27);
+  const bonds = read('public/css/screens/bond.css');
+    // #678: clip padding is offset by margins; the 44 px arrows can still raise the band on phones.
+    assert.match(bonds, /\.bslot \.bond \{ --disc: \.52rem; \}/);
+    assert.match(bonds, /\.gm__bonds \.bstrip-scroll \.bstrip \{[^}]*padding: \.08rem 0; margin: -\.08rem 0;/);
+    assert.match(bonds, /\.gm__bonds \.bstrip-scroll__arrow \{[^}]*height: 44px;/);
+  assert.equal(HUD_REM.bondStripBottom, Number(game.match(/--dock-bond-bottom:\s*([\d.]+)/)[1]), 'camera fallback matches the CSS dock boundary');
+    assert.equal(HUD_REM.bondStripTop, Number(game.match(/\.gm__bonds\s*\{[^}]*?\btop:\s*([\d.]+)rem/)[1]), 'camera fallback matches the CSS bond strip top');
+    assert.equal(HUD_REM.bondStripTop, Number(game.match(/--dock-bond-top:\s*([\d.]+)/)[1]));
     assert.equal(HUD_REM.bondArrowPx, 44);
-    assert.equal(HUD_REM.bondStripBottom, 2.16);
+    assert.equal(HUD_REM.bondStripBottom, 1.98);
     // shop bar: bottom .2rem + row padding .1rem × 2 + the row's own content height (`--shopbar-row`: the cards and
     // the 晋升奖励 banner are one box, §21.32) + 2 px + 1 px borders
     const row = Number(/--shopbar-row: ([\d.]+)rem;/.exec(shop)?.[1]);
@@ -156,57 +147,58 @@ describe('9: the prep camera keeps the bench clear of the shop bar on phones in 
   });
 
   test('the bar\'s row is ONE box in every state, so the prep board is framed once (§21.32)', () => {
-    // The report: "有人反映有时商店会阻挡场地有时不会". The 晋升奖励 banner that replaces the bar's cards needs ~2.42rem
+    // The report: "有人反映有时商店会阻挡场地有时不会". The 晋升奖励 banner that replaces the bar's cards needed ~2.42rem
     // against the cards' 2.24rem, so the row grew when an offer appeared — after the camera had already been fitted to
-    // the shorter one (→ the bench under the bar), and it grew back later (→ a re-framed board). Every part is the
-    // row's height now and the banner is clamped to it: hudBands measures the same box in every prep frame.
+    // the shorter one (→ the bench under the bar), and it grew back later (→ a re-framed board). Upstream 0.4.2's
+    // `.rwtag` (`width: 1.56rem; contain: size`; --rw-k type scale) is the banner's own row-height guarantee and
+    // superseded the fork's max-height / overflow clamp (§21.32): hudBands measures the same box in every prep frame.
     const shop = read('public/css/screens/game-shop.css');
     const row = Number(/--shopbar-row: ([\d.]+)rem;/.exec(shop)?.[1]);
     assert.match(shop, /\.lvcard \{\n(?:[^}]*\n)* {2}position: relative; width: 1\.24rem; height: var\(--shopbar-row\);/);
     assert.match(shop, /\.scard \{\n {2}--tc: var\(--tier-1\);\n(?:[^}]*\n)* {2}position: relative; width: 1\.56rem; height: var\(--shopbar-row\);/);
-    // the banner: capped at the row, its text the part that gives way, 稍后 pinned to the bottom
-    assert.match(shop, /\.rwtag \{\n(?:[^}]*\n)* {2}min-height: 0; max-height: var\(--shopbar-row\); overflow: hidden;/);
-    assert.match(shop, /\.rwtag__title, \.rwtag__sub, \.rwtag__more \{ flex: 0 1 auto; min-height: 0; overflow: hidden; \}/);
-    assert.match(shop, /\.rwtag__later \{[^}]*flex: none; margin-top: auto;/);
+    // the banner: a fixed-size card-like box (`contain: size`, width 1.56rem) whose type scales with --rw-k
+    assert.match(shop, /\.rwtag \{\n {2}--rw-k: 1;\n(?:[^}]*\n)* {2}order: 1; flex: none; width: 1\.56rem;[^\n]*contain: size;/);
+    assert.match(shop, /\.rwtag__icon \{[^}]*width: calc\(\.34rem \* var\(--rw-k\)\);/);
+    assert.match(shop, /\.rwtag__title \{[^}]*font-size: calc\(\.22rem \* var\(--rw-k\)\);/);
+    assert.match(shop, /\.rwtag__later \{[^}]*margin-top: calc\(\.04rem \* var\(--rw-k\)\);/);
     // the camera reserves content + padding + borders; the row's own box is exactly that, so the band cannot lie
     assert.equal(HUD_REM.shopBarTop, 0.2 + 0.1 * 2 + row, 'the reserved band is the row the bar really draws');
-    // the banner's content fits: icon .3 + 4-char vertical title .22(1 + .1em) + micro + one sub line + 稍后 ≈ 2.15rem
+    // the banner's content fits: icon .34 + 4-char vertical title .22(1 + .06em) + micro + one sub line + 稍后 ≈ 2.05rem
     // (measured in Chrome through the mock harness: test/ui/playtest5-ui.e2e.test.js)
-    const tag = shop.slice(shop.indexOf('.rwtag {'), shop.indexOf('.rwtag__later:hover'));
     const num = (sel, re) => Number(re.exec(shop.slice(shop.indexOf(sel), shop.indexOf(sel) + 320))?.[1]);
-    const icon = num('.rwtag__icon', /width: ([\d.]+)rem/);
-    const title = num('.rwtag__title', /font-size: ([\d.]+)rem/);
+    const icon = num('.rwtag__icon', /width: calc\(([\d.]+)rem \* var\(--rw-k\)\)/);
+    const title = num('.rwtag__title', /font-size: calc\(([\d.]+)rem \* var\(--rw-k\)\)/);
     const titleSpacing = num('.rwtag__title', /letter-spacing: ([\d.]+)em/);
     assert.ok(icon > 0 && title > 0, `${icon} ${title}`);
     assert.ok(icon + 4 * title * (1 + titleSpacing) + 0.6 < row, `the banner's block ${icon + 4 * title * (1 + titleSpacing)}rem fits ${row}rem`);
-    assert.match(tag, /max-height: var\(--shopbar-row\)/);
   });
+
+  const bondBand = (rem, inset = 0) => inset + Math.max(rem * HUD_REM.bondStripBottom, rem * HUD_REM.bondStripTop + HUD_REM.bondArrowPx);
 
   test('hudBands: prep / Final Assault prep only; rem-scaled; below the top safe-area inset; clamped', () => {
     withDom(40, 0, () => {
       for (const k of ['normal', 'unite', 'boss', 'hidden', 'pen']) assert.equal(hudBands(k, { width: 844, height: 390 }), null, k);
       for (const k of ['prep', 'bossPrep']) {
         const b = hudBands(k, { width: 844, height: 390 });
-        // #678's 44 px arrows out-rank the 2.16rem constant at the phones' 40 px rem: 1.27rem + 44 px = 94.8 px
-        assert.ok(Math.abs(b.top - 94.8) < 1e-9 && Math.abs(b.bottom - 108.6) < 1e-9, `${k} ${JSON.stringify(b)}`);
+        assert.ok(Math.abs(b.top - bondBand(40)) < 1e-9 && Math.abs(b.bottom - 108.6) < 1e-9, `${k} ${JSON.stringify(b)}`);
       }
     });
-    withDom(100, 0, () => assert.deepEqual(hudBands('prep', { width: 1920, height: 1080 }), { top: 216, bottom: 267 }));
-    withDom(40, 12, () => assert.ok(Math.abs(hudBands('prep', { width: 844, height: 390 }).top - 106.8) < 1e-9, 'top inset'));
+    withDom(100, 0, () => assert.deepEqual(hudBands('prep', { width: 1920, height: 1080 }), { top: bondBand(100), bottom: 267 }));
+    withDom(40, 12, () => assert.ok(Math.abs(hudBands('prep', { width: 844, height: 390 }).top - bondBand(40, 12)) < 1e-9, 'top inset'));
     withDom(40, 0, () => assert.deepEqual(hudBands('prep', { width: 640, height: 200 }), { top: 80, bottom: 80 }, 'clamped at 40 % of the height'));
   });
 
   test('a taller measured scroller is kept clear; a collapsed strip keeps the minimum band', () => {
     const size = { width: 844, height: 390 };
     withDom(40, 12, () => assert.equal(hudBands('prep', size).top, 124), 124);
-    withDom(40, 12, () => assert.ok(Math.abs(hudBands('prep', size).top - 106.8) < 1e-9), 90);
+    withDom(40, 12, () => assert.ok(Math.abs(hudBands('prep', size).top - bondBand(40, 12)) < 1e-9), 90);
   });
 
   test('wiring: the game hands hudBands to the view, the view to the prep cameras', () => {
-    assert.match(read('public/js/ui/fieldHost.js'), /padding: hudPadding, hud: hudBands \}/);
+    assert.match(read('public/js/ui/fieldHost.js'), /padding: hudPadding, hud: hudBands(?:, [\w, ]+)? \}/);
     const app = read('public/js/render/app.js');
     // (the folded shop's band since public issue #5: test/ui/issue5-fold-camera.test.js)
-    assert.match(app, /hud: hudBands\(vk, sz, \{ shop: o\.shop !== false \}\),/);
+    assert.match(app, /hud: hudBands\(vk, sz, \{ shop: o\.shop \?\? true \}\),/);
     assert.match(app, /presetCamera\('prep', \{ width: s0\.width, height: s0\.height, padding: defaultPadding\('prep', s0\) \}, \{ hud: hudBands\('prep', s0\) \}\)/);
   });
 

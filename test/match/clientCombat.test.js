@@ -233,6 +233,9 @@ test('observing: a teammate may be watched while the own battle runs (the own ke
   // of 2026-10-17)
   assert.deepEqual(m.handle('p_1', { t: 'g.watch', fieldId: 'n:p_2' }), { ok: true });
   assert.deepEqual([h.lastTo('p_1', 'b.start').fieldId, h.lastTo('p_1', 'b.start').watch], ['n:p_2', true]);
+  // viewing is available during the own battle, and neither replica takes the field's authority
+  assert.equal(h.lastTo('p_1', 'b.start').authoritative, false);
+  assert.equal(fields(h).find((f) => f.fieldId === 'n:p_1').authority, 'p_1');
   h.run(() => fields(h).find((f) => f.fieldId === 'n:p_0').done);
   const target = fields(h).find((f) => f.fieldId === 'n:p_2');
   assert.equal(target.live, true);
@@ -243,7 +246,9 @@ test('observing: a teammate may be watched while the own battle runs (the own ke
   assert.equal(st.watch, true);
   assert.equal(st.authoritative, false);
   assert.ok(st.elapsed > 0, 'the replica fast-forwards to the field clock');
-  assert.deepEqual(st.spec, target.spec);
+  // a teammate's spec minus the players' funds (Match._spectatorSpec — every watcher outside the field, PR #971 at merge)
+  assert.deepEqual(st.spec, m._spectatorSpec(target));
+  assert.ok(st.spec.players.every((p) => !p.contentInfo || !Object.hasOwn(p.contentInfo, 'funds')));
   assert.equal(m.watchers.get('p_0'), 'n:p_2');
   // back to the own (finished) field
   assert.deepEqual(m.handle('p_0', { t: 'g.watch', fieldId: 'n:p_0' }), { ok: true });
@@ -360,8 +365,12 @@ test('联防 under client-side combat: helpers\' reported end state (HP%, SP) ca
   const carried = f.spec.players[0].units.find((u) => u.uid === unit.uid);
   const reported = m.lastResults.get('p_1').unitsEnd.find((u) => u.uid === unit.uid);
   assert.deepEqual(carried.carryState, { hpPct: reported.hpPct, sp: reported.sp });
-  const got = h.sent.filter(([, x]) => x.t === 'b.start' && x.fieldId === 'u').map(([pid, x]) => `${pid}:${x.authoritative ? 'A' : x.watch ? 'w' : 'r'}`).sort();
+  const uStarts = h.sent.filter(([, x]) => x.t === 'b.start' && x.fieldId === 'u');
+  const first = new Map();
+  for (const [pid, x] of uStarts) if (!first.has(pid)) first.set(pid, x);
+  const got = [...first].map(([pid, x]) => `${pid}:${x.authoritative ? 'A' : x.watch ? 'w' : 'r'}`).sort();
   assert.deepEqual(got, ['p_0:w', 'p_1:A', 'p_2:r']);
+  assert.ok(!uStarts.some(([pid, x]) => x.watch && pid !== 'p_0'), 'no watch start for the field\'s own players');
   h.drive(() => m.phase === PHASE.SETTLE);
   assert.ok(f.result && f.resultSource === 'client');
   m.dispose();

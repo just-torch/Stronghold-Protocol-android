@@ -15,6 +15,7 @@ import { audio } from '../audio.js';
 import { store } from '../store.js';
 import { settingsStore } from './settings.js';
 import { recordRenderFailure, clearRenderFailure } from '../diag.js';
+import { importedThemeDocumentBlob, onThemeCues } from '../uiTheme.js';
 
 const LOAD_TIMEOUT_MS = 12000;
 // The engine's own construction gets longer: it waits for the art manifest, the fonts, PIXI and pixi-spine, and on a
@@ -30,7 +31,19 @@ const METHODS = ['setStage', 'setCamera', 'setPrep', 'enterBattle', 'pushSnapsho
 // setPen (enemy preview pen list), prepField ({ kind, side, mirror } of the Final Assault prep), stripesUnder (the view
 // stripes range previews under the units itself), replayDeploys (the round start's Start-clip replay, PR #416) —
 // render/app.js; the DOM fallback lacks them (→ null)
-const OPTIONAL = ['finishBattle', 'pieceScreenRect', 'pieceAtClientPoint', 'setSettings', 'setMe', 'setSkins', 'off', 'tileScreen', 'holdPiece', 'setPieceDir', 'setPen', 'prepField', 'stripesUnder', 'replayDeploys', 'holdBattleEnd'];
+/**
+ * A theme group file for the board trap (render/vfx/boardTrap.js): an imported pack's JSON from its stored bytes (the
+ * page's connect-src is 'self', so its blob: URL is not fetched), anything else fetched.
+ * @param {string} url @param {RequestInit} [init]
+ */
+function themeFetch(url, init) {
+  const blob = importedThemeDocumentBlob(url);
+  if (blob) return Promise.resolve(new Response(blob, { headers: { 'content-type': 'application/json' } }));
+  return fetch(url, init);
+}
+
+// fork extras: holdBattleEnd (§21.rematch/watch); upstream extras: trapCheer (theme board trap)
+const OPTIONAL = ['trapCheer', 'finishBattle', 'pieceScreenRect', 'pieceAtClientPoint', 'setSettings', 'setMe', 'setSkins', 'off', 'tileScreen', 'holdPiece', 'setPieceDir', 'setPen', 'prepField', 'stripesUnder', 'replayDeploys', 'holdBattleEnd'];
 
 /**
  * Camera padding (px) that keeps the field clear of the DOM HUD (top bar + bond strip, team panel, shop bar /
@@ -52,9 +65,9 @@ export function hudPadding(kind, size) {
 
 /**
  * HUD geometry (rem) the prep cameras keep clear (they mirror the CSS; test/ui/playtest5-ui.test.js checks the rules):
- * the bond scroller's bottom edge (css/screens/game.css .gm__bonds top 1.27rem + a .bslot's disc and name ≈
- * .8rem, or its 44 px arrow height, whichever is taller; negative margins offset the clip padding — the discs grew with
- * the section header, §21.38) and the shop bar's top edge above the viewport's bottom (css/screens/game-shop.css .shopbar
+ * the bond scroller's bottom edge (css/screens/game.css .gm__bonds top 1rem + .18rem stage padding + a .bslot's disc and name ≈
+ * .8rem, or its 44 px arrow height, whichever is taller; negative margins offset the clip padding) and the shop bar's top edge
+ * above the viewport's bottom (css/screens/game-shop.css .shopbar
  * bottom .2rem + .shopbar__row padding .1rem ×2 + card height 2.24rem, plus its 2 px + 1 px borders). The shop bar
  * sits on the viewport's bottom edge even on a notched phone (css/devices.css, DESIGN §18.1).
  * The folded shop (public issue #5): the tab's top edge (.shopbar-tab bottom .2rem + padding .08rem ×2 + its .44rem
@@ -64,11 +77,10 @@ export function hudPadding(kind, size) {
  * css/devices.css).
  */
 export const HUD_REM = Object.freeze({
-  // the strip's own box is .865rem since §21.38 (was .78rem) and it starts .09rem higher (css/screens/game.css
-  // .gm__bonds top 1.27rem; the phone rule in css/devices.css starts it at 1.30rem), so the desktop band is the
-  // 2.14rem it was; 2.16rem covers both, and bondStripTop + the 44 px arrows (#678) the scroller's taller case, as
-  // the no-DOM fallback. The fork keeps the strip at 1.27rem (FORK-DEVIATIONS §21.36/§21.39), not upstream's 1.36rem.
-  bondStripTop: 1.27, bondStripBottom: 2.16, bondArrowPx: 44,
+  // upstream 0.4.x BondScroller layout (the fork adopts it, MERGE-GUIDE §1): .gm__bonds top 1rem + .18rem stage padding
+  // + a .bslot's disc and name; the measured DOM band wins whenever the strip is on the page. The 44 px arrow height
+  // stays only as the taller no-DOM fallback (#678).
+  bondStripTop: 1, bondStripBottom: 1.98, bondArrowPx: 44,
   shopBarTop: 2.64, shopBarBorderPx: 3, shopTabTop: 0.8, shopTabBorderPx: 3, cornerTop: 0.8,
 });
 
@@ -110,12 +122,13 @@ function offsetIn(el, root) {
  * stays armed — less than under the unchanged official camera at 1920×1080 (13 px above the bar, ≈ 11 px over the pads).
  * @param {string} kind
  * @param {{ width: number, height: number }} size
- * @param {{ shop?: boolean }} [opts] `shop: false` = the folded shop's band
+ * @param {{ shop?: boolean|'partial' }} [opts] `shop: false` = the folded shop's band
  * @returns {{ top: number, bottom: number }|null}
  */
 export function hudBands(kind, size, opts) {
   if (kind !== 'prep' && kind !== 'bossPrep') return null;
   const folded = !!opts && opts.shop === false;
+  const partial = opts?.shop === 'partial';
   const h = size?.height || 1080;
   let rem = 100;
   let safeTop = 0;
@@ -143,7 +156,7 @@ export function hudBands(kind, size, opts) {
     const bondsEl = document.querySelector('.gm__bonds');
     const bondsRect = bondsEl?.getBoundingClientRect();
     if (bondsRect?.height > 0) bondsBottom = Math.max(0, bondsRect.bottom - oy);
-    if (folded) {
+    if (folded || partial) {
       if (hud && hud.bottom - oy > 0) safeBottom = Math.max(0, h - (hud.bottom - oy));
       corner = cornerBand(h, oy);
     }
@@ -166,7 +179,12 @@ export function hudBands(kind, size, opts) {
   const tabBand = safeBottom + rem * HUD_REM.shopTabTop + HUD_REM.shopTabBorderPx;
   const bottom = folded
     ? Math.max(barTop != null ? Math.max(0, h - barTop) : tabBand, corner || safeBottom + rem * HUD_REM.cornerTop)
-    : (barTop != null ? Math.max(0, h - barTop) : rem * HUD_REM.shopBarTop + HUD_REM.shopBarBorderPx);
+    : partial
+      // [ASSUMED] #692: CSS scales the whole bar to 70% around its bottom-right anchor (.2rem above the bottom).
+      // (not the measured barTop: offset geometry ignores that scale, upstream's formula models the partial bar)
+      ? Math.max(safeBottom + rem * 0.2 + (rem * (HUD_REM.shopBarTop - 0.2) + HUD_REM.shopBarBorderPx) * 0.7,
+        corner || safeBottom + rem * HUD_REM.cornerTop)
+      : (barTop != null ? Math.max(0, h - barTop) : rem * HUD_REM.shopBarTop + HUD_REM.shopBarBorderPx);
   return {
     // the taller of the two measured forms (the scroller's own rect and its settled offset inside the HUD) over the
     // constants — a phone rule in css/devices.css can make either larger
@@ -293,7 +311,8 @@ export async function mountFieldView(host, { signal } = {}) {
   checkActive(signal);
   const pref = renderPref();
   let fallbackReason = 'explicit';
-  const opts = { data, assets: data.get('assets'), audio, settings: settingsStore.get(), padding: hudPadding, hud: hudBands };
+  // upstream's themeFetch (imported theme pack blobs for the board trap) + the fork's multi-attempt mount below
+  const opts = { data, assets: data.get('assets'), audio, settings: settingsStore.get(), padding: hudPadding, hud: hudBands, themeFetch };
 
   /**
    * One engine attempt. Its own controller: a failed attempt aborts only its own loads, so the conservative retry below
@@ -408,6 +427,8 @@ export function useFieldView(hostRef) {
       }
     }, (err) => { if (!dead && !controller.signal.aborted) console.error('[field] mount failed', err); });
     const unsub = settingsStore.subscribe((s) => viewRef.current?.setSettings?.(s));
+    // [ASSUMED] the theme's board trap cheers for a round won without losing life (render/vfx/boardTrap.js)
+    const unsubCues = onThemeCues((cues) => { if (cues.includes('AUTOCHESS_REST_NO_HP_LOSS')) viewRef.current?.trapCheer?.(); });
     // room.skins is accepted in every phase: update the current field without restarting its battle runner.
     const unsubSkins = store.subscribe((s, prev) => {
       if (s.me?.playerId !== prev.me?.playerId) viewRef.current?.setMe?.(s.me?.playerId || null);
@@ -424,7 +445,7 @@ export function useFieldView(hostRef) {
       if (retryTimer !== null) clearTimeout(retryTimer);
       controller.abort();
       unsub();
-      unsubSkins();
+      unsubCues(); unsubSkins();
       window.removeEventListener('resize', onResize);
       window.removeEventListener('online', onRetry);
       document.removeEventListener('visibilitychange', onRetry);

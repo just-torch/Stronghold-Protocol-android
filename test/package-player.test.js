@@ -107,5 +107,7 @@ test('packaged copies of the shipped docs point unshipped relative links at the 
       }
     }
   }
-  assert.ok(fileRewrites >= 23, `README / PLAYING / DEPLOY rewrote ${fileRewrites} file links, want at least 23`);
+  // this fork's README / PLAYING already point the unshipped upstream docs at the upstream GitHub repo with absolute
+  // links (trimmed reference material, §11 slim), so only a handful of relative links are left to rewrite here
+  assert.ok(fileRewrites >= 5, `README / PLAYING / DEPLOY rewrote ${fileRewrites} file links, want at least 5`);
 });

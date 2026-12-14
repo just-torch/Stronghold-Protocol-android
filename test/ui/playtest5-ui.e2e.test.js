@@ -96,6 +96,10 @@ describe('user playtest #5 — UI items 8 / 9 (mock harness, headless Chrome)', 
     const clear = (c) => !c || c === 'transparent' || /rgba\([^)]*,\s*0\)$/.test(c);
     const paints = (el) => {
       if (!el || el.tagName === 'CANVAS' || el.closest('.gm__field')) return false;
+      // the official shop shadow (§37.238, the maintainer 2026-11-15: 「加上阴影，按官方的来」) is decorative, under every HUD
+      // control and over the field (z-index -1, pointer-events: none); on phones its top reaches the first bench pads.
+      // elementFromPoint only lands on it where no HUD control is, so it never hides one.
+      if (el.closest('.shopbg')) return false;
       const cs = getComputedStyle(el);
       if (cs.visibility === 'hidden' || Number(cs.opacity) === 0) return false;
       if (['IMG', 'svg', 'path', 'B', 'SPAN', 'KBD', 'I', 'P', 'LABEL'].includes(el.tagName)) return true;
@@ -265,78 +269,4 @@ describe('user playtest #5 — UI items 8 / 9 (mock harness, headless Chrome)', 
     }
   });
 
-  test('§21.38: the count badge leaves the disc, the glyph and the tier ring alone', { timeout: 5 * 60 * 1000 }, async () => {
-    // The report after §21.35: "继续调大盟约图标，现在图标仍被激活人数挡住". The corner chip of a disc that fills its slot
-    // cannot but cover it (measured before the fix: 8.0 % of the face, 10.2 % of the ring and 2.65 % of the glyph at
-    // 1rem = 40 px). The badge rides above the tier ring now, so every part of the disc is free at every size — sampled
-    // here over the face's circle, the glyph's circle and the ring's annulus, with the badge's own box as the mask.
-    const report = [];
-    for (const [name, w, h, touch] of [view('1920x1080'), ['1440x900', 1440, 900, false], view('844x390'), view('915x412'), view('756x366')]) {
-      const { page, problems } = await open('phase=PREP', { w, h, touch });
-      const r = await page.evaluate(() => {
-        const rem = parseFloat(getComputedStyle(document.documentElement).fontSize);
-        const R = (el) => el.getBoundingClientRect();
-        // the top bar's boxes that actually paint something (the same predicate the free-fraction sweep uses): the
-        // transparent containers (.gtop__left spans a whole grid column) are not what "covering the top bar" means
-        const clear = (c) => !c || c === 'transparent' || /rgba\([^)]*,\s*0\)$/.test(c);
-        const paints = (el) => {
-          const cs = getComputedStyle(el);
-          if (cs.visibility === 'hidden' || Number(cs.opacity) === 0) return false;
-          if (['IMG', 'svg', 'path', 'B', 'SPAN', 'KBD', 'I', 'P', 'LABEL'].includes(el.tagName)) return true;
-          if (!clear(cs.backgroundColor) || cs.backgroundImage !== 'none') return true;
-          if (['Top', 'Right', 'Bottom', 'Left'].some((s) => parseFloat(cs[`border${s}Width`]) > 0 && !clear(cs[`border${s}Color`]))) return true;
-          return [...el.childNodes].some((n) => n.nodeType === 3 && n.textContent.trim());
-        };
-        const bars = [...document.querySelectorAll('.gtop, .gtop *')].filter(paints).map(R).filter((b) => b.width > 1 && b.height > 1);
-        const slots = [...document.querySelectorAll('.gm__bonds .bslot')].map((s) => {
-          const core = R(s.querySelector('.bond__core'));
-          const disc = R(s.querySelector('.bond__disc'));
-          const gl = s.querySelector('.bond__icon, .bond__glyph');
-          const chip = R(s.querySelector('.bslot__count'));
-          const cx = core.left + core.width / 2; const cy = core.top + core.height / 2;
-          const faceR = core.width / 2;
-          const glyphR = gl ? Math.min(R(gl).width, R(gl).height) / 2 : 0;
-          // .bond__ring: r = 46 of a 100-unit viewBox in a box of 120 % of --disc → its outer edge is at .582 of the disc
-          const ringR = disc.width * 0.582;
-          const cover = (rIn, rOut) => {
-            let n = 0; let k = 0; const N = 80;
-            for (let i = 0; i < N; i++) for (let j = 0; j < N; j++) {
-              const x = cx - rOut + (2 * rOut * (i + 0.5)) / N; const y = cy - rOut + (2 * rOut * (j + 0.5)) / N;
-              const d = Math.hypot(x - cx, y - cy);
-              if (d > rOut || d < rIn) continue;
-              n++;
-              if (x >= chip.left && x <= chip.right && y >= chip.top && y <= chip.bottom) k++;
-            }
-            return n ? k / n : 0;
-          };
-          let over = 0;
-          for (const b of bars) {
-            const ox = Math.min(chip.right, b.right) - Math.max(chip.left, b.left);
-            const oy = Math.min(chip.bottom, b.bottom) - Math.max(chip.top, b.top);
-            if (ox > 0 && oy > 0) over = Math.max(over, ox * oy);
-          }
-          return { bond: s.getAttribute('data-bond'), count: s.querySelector('.bslot__count').textContent.trim(),
-            disc: disc.width, face: cover(0, faceR), glyph: glyphR ? cover(0, glyphR) : 0, ring: cover(faceR, ringR),
-            bars: over, lift: core.top - chip.bottom };
-        });
-        return { rem, slots };
-      });
-      const want = touch && h <= 460 ? 0.62 : 0.68;
-      assert.ok(r.slots.length > 0, `${name}: bond discs`);
-      for (const s of r.slots) {
-        assert.equal(s.face, 0, `${name}: ${s.bond} ${s.count} — the badge covers ${(s.face * 100).toFixed(1)} % of the disc's face`);
-        assert.equal(s.glyph, 0, `${name}: ${s.bond} — the badge covers ${(s.glyph * 100).toFixed(2)} % of the glyph`);
-        assert.equal(s.ring, 0, `${name}: ${s.bond} — the badge covers ${(s.ring * 100).toFixed(1)} % of the tier ring`);
-        assert.equal(s.bars, 0, `${name}: ${s.bond} — the badge overlaps the top bar by ${s.bars.toFixed(1)} px²`);
-        assert.ok(Math.abs(s.disc - want * r.rem) < 0.5, `${name}: ${s.bond} disc ${s.disc} px (--bslot-disc ${want}rem of ${r.rem})`);
-        // the lift is the CSS's .12 of the disc; the ring's own overhang is .082, so this must hold with room to spare
-        assert.ok(s.lift > 0.1 * s.disc, `${name}: ${s.bond} — the badge sits ${s.lift.toFixed(2)} px above the disc (${s.disc} px)`);
-      }
-      report.push(`${name}: ${r.slots.length} discs of ${(r.slots[0].disc).toFixed(1)} px, face/glyph/ring covered 0 %, lift ${r.slots[0].lift.toFixed(1)} px`);
-      await page.screenshot({ path: path.join(OUT, `p5-bonds-${name}.png`), clip: { x: 0, y: 0, width: Math.min(w, 700), height: Math.min(h, 200) } });
-      assert.deepEqual(problems, [], name);
-      await page.close();
-    }
-    console.log(report.join('\n'));
-  });
 });

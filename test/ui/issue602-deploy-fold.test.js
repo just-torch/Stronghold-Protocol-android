@@ -64,7 +64,7 @@ describe('game.js wiring', () => {
     assert.match(game, /const deployFold = deployFoldsShop\(\{\n\s+ownPrep: !!view && viewModeRef\.current === 'prep' && showPrep, editable, pen, drag: !!drag, facing: !!facing,\n\s+enabled: playerSettings\.prepDeployFold !== false,\n\s+\}\);/);
     // the player's own state feeds the camera state only ORed with the temporary fold (pen behavior untouched)
     assert.match(game, /const shopFolded = showShop && \(pen \? penRef\.current\.collapsed : \(collapsed \|\| deployFold\)\);/);
-    assert.match(game, /const barCollapsed = collapsed \|\| deployFold;/);
+    assert.match(game, /const barCollapsed = collapsed \|\| \(deployFold && !deployPartial\);/);
     // nothing ever persists the temporary fold as the player's 收起/展开 state
     assert.doesNotMatch(game, /setCollapsed\(\s*(?:deployFold|barCollapsed)\b/);
   });
@@ -76,9 +76,13 @@ describe('game.js wiring', () => {
     assert.ok(step > 0, 'the effect reads this frame\'s deploy zoom step');
     const deployCam = game.indexOf('const next = prepDeployCamera({', step);
     assert.ok(deployCam > step, 'and asks prepDeployCamera, which zooms for the deploy fold first');
-    assert.match(game, /pub, myId, deployFold, releaseDeploy: step\.release, folded: shopFolded,/);
-    const effectEnd = game.indexOf('}, [view, deployFold, shopFolded, showPrep, pen, !!drag, !!facing, prepCamKey]);', deployCam);
-    assert.ok(effectEnd > deployCam, 'inside the fold / deploy camera effect, deployFold in the deps');
+    // upstream 0.4.2 (#692): the call carries `partial: deployPartial` and the effect depends on it next to deployFold
+    assert.match(game, /pub, myId, deployFold, partial: deployPartial, releaseDeploy: step\.release, folded: shopFolded,/);
+    const effectEnd = game.indexOf('}, [view, deployFold, deployPartial, shopFolded, showPrep, pen, !!drag, !!facing, prepCamKey]);', deployCam);
+    assert.ok(effectEnd > deployCam, 'inside the fold / deploy camera effect, deployFold and deployPartial in the deps');
+    // the upstream full-block shape: the release comment / owed-zoom line stay exactly in place between call and effect
+    assert.match(game, /const step = deployZoomStep\(deployZoomedRef\.current, deployFold\);\n\s+const next = prepDeployCamera\(\{\n\s+pub, myId, deployFold, partial: deployPartial, releaseDeploy: step\.release, folded: shopFolded,\n\s+ownPrep: !!view && viewModeRef\.current === 'prep' && showPrep,\n\s+pen, busy: !!drag \|\| !!facing, current: camRef\.current,\n\s+\}\);\n\s+\/\/ a null release because the pen is open stays owed; a null only because the camera already\n\s+\/\/ matches the player's fold spends it\. \[ASSUMED\]\n\s+deployZoomedRef\.current = deployZoomRemember\(step, \{ next, pen \}\);/);
+    assert.doesNotMatch(game, /deployZoomedRef\.current = step\.zoomed/);
     // a release frame that could not apply (the pen is open) keeps the zoom owed until the pen closes
     assert.match(game, /deployZoomedRef\.current = deployZoomRemember\(step, \{ next, pen \}\);/);
     // the zoom is a quick flight (a hand-made 收起 / 准备就绪 fold flies the same way), never a generic 750 ms one
@@ -91,6 +95,7 @@ describe('game.js wiring', () => {
     assert.match(game, /const shopOpen = showShop && !barCollapsed;/, 'detail panel / bottom frame避让');
     assert.match(game, /drag && 'is-dragging', barCollapsed && 'is-collapsed',/, 'the screen\'s folded-shop layout');
     assert.match(game, /<\$\{ShopBar\}[^\n]*collapsed=\$\{barCollapsed\}/, 'the shop bar renders folded (its 展开商店 tab)');
+    assert.match(game, /phase === PHASE\.PREP && priv\?\.shop\?\.rewardOffer && !webglShopOn\.on/, 'the reward overlay is the DOM fallback, not the canvas shop');
     assert.match(game, /<\$\{RewardOverlay\} priv=\$\{priv\} minimized=\$\{rewardMin \|\| barCollapsed\}/, 'the reward overlay stays minimized');
     // the toggle the tab calls is still the player's own state only
     assert.match(game, /<\$\{ShopBar\}[^\n]*onCollapse=\$\{setCollapsed\}/);

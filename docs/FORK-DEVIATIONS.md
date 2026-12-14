@@ -307,6 +307,43 @@ none. The merge was resolved against the **v0.3.1 tag's source** (base) with the
 
 ---
 
+## Merge notes (v0.4.2, this tree)
+
+v0.4.2 is four releases on top of the tree the v0.3.3 merge left (0.4.0 → 0.4.2: [history/0.4.0.md](history/0.4.0.md), etc.): the
+规程 / 第三期 official version family (new version data, `data/versions/act3*`, theme packs, canvas shop, settings browser, the
+《规程》 lobby and 协议数据库, six-version test bench…). The merge was resolved against the **v0.3.3 tag's source** (base,
+tree `37d4e08d`) with the **v0.4.2 tag's source** as theirs (tree `31c12aa6`), ours = the fork's `android` branch.
+
+* **Scale**: 3,087 paths — same 1,481, upstream-only 628, upstream-added 576, local-only 93, fork-added 141, conflict 168
+  (91 merged cleanly by `git merge-file --diff3`, 77 needed a decision). 1,204 upstream files were written verbatim.
+* **Kept (fork-only, unchanged)**: presence §21.61, seat cap 2–8 §21.59, debug console §21.34, match history/replay §21.58,
+  `assetsDir` mounts §21.52, combat metrics §21.54, 本局地图 §21.55, voice preview §21.56, layer milestones §21.57, read-only
+  teammate shop §21.60, two-press ready §21.38, server-side render reason / 简化视图 toast, emote logging, the fork's
+  styles/presence pill etc.
+* **Superseded by upstream (adopted upstream's better/official side)**: the bond disc ring/tier layout §21.36/§21.39 (official
+  `bondBoardIcon` frames + drag scroller without arrows, §37.201; fork's big discs, `--bslot-disc`, `.bslot__count` and
+  `+N` cap dropped) and the fork's SVG member arc (§21.62 ring part). The fork's §21.62 decisions to show a mode-off bond as
+  an ordinary disc (no ✕ / label / strike) and to drop 本局禁用 from shop/reward bond tags remain; the popup and detail
+  chips still say it.
+* **Duplicate feature resolved together**: 战斗中观战 (§21.53) vs upstream's `watchDuringBattle` setting — upstream's
+  structure adopted, fork keeps it on by default (only an explicit `false` turns it off); the server no longer refuses
+  watching another group's boss/hidden field (§37.268).
+* **Emote fixes** kept: `RowBubble` (fixed wrapper, not clipped by `.team`), the pointerup send and the `quiet: 'cooldown'`
+  error path; `g.emote` still logs one info line per attempt.
+* **i18n**: upstream's 2,875 keys in their order + the fork's 172 msgids appended (`node tools/i18n.mjs check --all --strict`:
+  2,939 used, four packs 100%).
+* **Golden**: regenerated the six top-level groups from upstream v0.4.2 (`npm run golden:update`); 30 scenarios move —
+  roster 6 (001/008/016/032/035/043), bonds 7, fields 1 (hidden-boss_10-pair), matches 1 (coop2-ABYSS-10-boosted), diy 14
+  (005/006/007/011/019/021/035/036/037/112/113/114/125/126), standins 1 (standin-02) — the same fork rules as before
+  (§21.31/§21.43 变形同构体, §21.42 突袭, §21.44 缇缇, §21.45 琳琅诗怀雅 S2, §21.46 秘术师, §21.47 引星棘刺 S1, §21.48 不屈,
+  `UF.FLYING`), not upstream drift.
+* **Assets**: `public/assets` synced from `Stronghold-Protocol-v0.4.2.zip` (only `public/assets/**`; its `test/` has 3 files
+  and is not a source tree): 7,871 added, 404 changed, 57 local-only kept; 39,422 files in the package's asset tree.
+* **Docs**: FORK-DEVIATIONS §21.36/§21.39/§21.53/§21.62 carry a v0.4.2 merge-status note; `docs/DATA.md`'s
+  STANDIN_TRIGGER_DEVIATIONS path fixed to the shared builder.
+
+---
+
 ## The fork's sections, verbatim (from the pre-merge `docs/DESIGN.md`)
 
 Section numbers unchanged. v0.2.0 status lines are annotations added by the merge; the section bodies are as the fork
@@ -409,6 +446,8 @@ User: 「给每个卫戍干员都加语音」, then, after the first build, 「�
 
 ### 21.36 The bond strip's discs are bigger and the count chip sits outside them (player report after 0.1.1) — `css/screens/game.css` (`.bslot`, `.bslot .bond`, `.bslot__count`), `css/devices.css` (the short-phone block)
 
+> **v0.4.2 merge status**: superseded — upstream 0.4.x moved the disc to the official `bondBoardIcon` frames (`public/css/screens/bond.css`, `BondDisc` `bondFrame`: the ring shows the member count toward the first threshold and the floating count badge is gone) and turned the strip into a drag scroller without arrows (§37.201). This fork's bigger discs and `--bslot-disc` layout are not kept.
+
 - **Reported** (a player after 0.1.1): "盟约图标过小，数字和图标叠在一起影响阅读" — the strip's discs are 34.7 px at 1280×720 (17.6 px at the supported phone minimum, 1rem = 40 px) and the member / threshold chip ("1/3") is anchored to the slot's top-right corner, where it covered 54 % of the disc and ≈ 13 % of the icon's box.
 - **Reproduced** by measuring the boxes in the mock harness (`test/e2e/out/_probe-bond-*.png` during the work, `test/ui/playtest5-ui.e2e.test.js` now): disc 34.7 px with an 11.6 px glyph on the phone, `chipOverDisc 54 %`, `chipOverIcon 13 %` at 1280×720 and 844×390.
 - **Official**: research 06 §11.1 — round mint discs with the **stack count over the disc** and the name below; the strip is chrome around a list of icons (css/devices.css's own note). Two numbers on one small disc is a remake addition: the disc carries the round's 层数, the corner chip the 在场 count / next threshold.
@@ -439,6 +478,8 @@ User: 「给每个卫戍干员都加语音」, then, after the first build, 「�
 - Tests: `test/ui/mock.e2e.test.js` (Space and a click: the first only arms — the label, `is-armed`, no `g.ready` —, the second confirms, 取消准备 is immediate, and the arm lapses after 4 s), `test/e2e/client.mjs` (`Client.ready()` presses until the toggle is on, used by the opt-in suites), `test/ui/real.e2e.test.js` (its own `ready()`), `test/docs-consistency.test.js`.
 
 ### 21.39 The bond strip's discs grow again and the count badge leaves them (player follow-up after 0.1.1) — `css/screens/game.css` (`.bslot`, `.bslot .bond__name`, `.bslot__count`), `css/devices.css` (the short-phone block), `ui/fieldHost.js HUD_REM.bondStripBottom`
+
+> **v0.4.2 merge status**: superseded — upstream 0.4.x replaced the discs, the ring and the count badge with the official `bondBoardIcon` frames and the strip starts at 1rem (`.gm__bonds`, `HUD_REM.bondStripTop 1` / `bondStripBottom 1.98`); the phone overrides in `devices.css` are gone. The report stays as history.
 
 - **Reported** (the same player, after §21.36 shipped): "继续调大盟约图标，现在图标仍被激活人数挡住" — the .60rem disc with the chip in the slot's corner still put the number on the icon.
 - **Reproduced** in the mock harness: the chip's box covered **8.0 %** of the disc's face, **10.2 %** of the tier ring and **2.65 %** of the glyph at 1rem = 40 px (the phones; 1.3 % / 3.3 % / 0 % at 1rem = 100 px) — the corner of the slot is inside the disc there, because the disc fills the slot's width. The measurement became the test (`test/ui/playtest5-ui.e2e.test.js`, sampling the chip's box against the disc's face, the glyph's circle and the ring's circle).
@@ -572,6 +613,8 @@ User: 「给每个卫戍干员都加语音」, then, after the first build, 「�
 - **Verified** on this machine end to end (`.scratch/test-slim-e2e.mjs`, `.scratch/test-art-negatives.mjs`, `.scratch/test-slim-apk.mjs`, `.scratch/test-real-urls.mjs` — never shipped): the real 502.5 MB pack downloaded from a local server with the first base deliberately dead (base rotation), 12 634 files / 659.6 MB unpacked in 34–38 s, every file byte-identical to the repository's `public/assets`, the packed set exactly the repository's art minus the 35 pruned `local/scene/**/*.png` sources (26.4 MB), a second run a no-op, a 3 MB partial part resumed and completed, and a game server with `SP_ASSETS_DIR` serving the downloaded bytes, the bundled client, `/media/…` audio and 404s unchanged. The **slim APK itself** was unpacked and its entry point run the way the plugin does (cwd `…/nodejs/public`): the server listens first, the art arrives afterwards, and a second launch logs `art complete … 0.0 s` without fetching a part. Then the **published addresses** were used for real (mirror first): 12 634 files / 502.5 MB in 281.7 s (1.78 MB/s), every file verified against the index. Failure modes: a Range-ignoring server still ends with a correct part, a truncated part and a file that contradicts the index are `E_CORRUPT` after the retry budget, a pack for another app version is refused, dead sources are `E_NETWORK`, damage is noticed by the verification pass, and the community fallback loads and honours its argv in-process. The pointer path was checked against the live files: both `pack.json` mirrors resolve, a dead pointer falls back to the baked list, and the moved release's manifest, index (hash checked against the manifest) and first 61 MB part are intact. `android/test/art-download.test.js` (10 cases, in the repository, `npm test` in `android/`) pins all of this down without a network: pointer hit / miss / fallback, art-id hit and mismatch, the no-request fast path, resume against a Range-ignoring server, truncated part, tampered index, a file that contradicts the index, dead source and missing configuration. Not verified: the actual download on a phone (no arm64 device here), and Android killing the app in the background.
 
 ### 21.53 战斗中观战队友 (the owner's request, 2026-10-17) — `server/match/match/watch.js` (`_watchClient`), `public/js/battle/observe.js` (`observeTarget`), `public/js/ui/combatHud.js` (the observing pill, `ownRunning`), `public/js/screens/game.js` (`watchPlayer` toast, the `client.ownRunning` prop), `public/css/screens/game.css` (`.chud__ownrun`)
+
+> **v0.4.2 merge status**: upstream 0.4.0 added the setting 「作战中查看队友」 (`watchDuringBattle`, `observeTarget(..., { liveWatch })`, off by default) and made the server accept every `g.watch` during one's own battle. This fork adopts that structure and keeps its §21.53 behaviour by defaulting `watchDuringBattle` to **true** (`DEFAULT_SETTINGS`, `sanitizeSettings`: only an explicit `false` turns it off); the own battle keeps running and reporting in the page's runner. Boss/hidden fields are no longer refused by the server (upstream's rule).
 
 - **Requested**: 「添加战斗中也可以观战其他人的功能」. Until now `g.watch` refused a living player's watch of another
   normal field while its own normal battle ran (`WRONG_PHASE 'own battle running'`) and the client mirrored the refusal
@@ -722,6 +765,8 @@ User: 「给每个卫戍干员都加语音」, then, after the first build, 「�
 - Tests: `test/presence.test.js` (welcome carries the count; connect/disconnect pushes; a resumed session counts again; a repeat hello and a replaced socket send nothing), `test/ui/presence-pill.test.js` (the server methods and their call sites, the store wiring, the lobby placement, the styles, the two msgids in all four packs).
 
 ### 21.62 同盟局内表情点了没反应（气泡被队伍面板裁掉）；盟约条去掉滚动、外圈改看在场人数 (the owner's report, 2026-10-30 / 2026-11-02) — `public/js/ui/emotes.js` (`emoteAt` / `endDrag`), `public/js/ui/gameActions.js` (`quiet: 'cooldown'`), `public/js/ui/components.js` (`BondDisc` `members` / `goal`), `public/js/ui/bondStrip.js` (the cap and the `+N` chip), `public/css/components.css` (`.bond__ring--members`), `public/css/screens/game.css` (`.gm__bonds .bstrip`), `test/ui/bond-strip-cap.e2e.test.js`
+
+> **v0.4.2 merge status**: the emote fixes stay (RowBubble in a fixed wrapper, the pointerup send, the cooldown-only quiet). The bond-strip part is superseded by upstream 0.4.x: the official `bondBoardIcon` ring (member progress toward the first threshold, lit when active) replaces the fork's SVG member arc, and upstream's drag scroller (no arrows) replaces both the scrollbar version and the fork's `+N`-capped row. The §21.62 decision to draw a mode-off bond as an ordinary disc and to drop 本局禁用 from shop/reward bond tags is kept (`ui/bondStrip.js`, `ui/shopBar.js`); the popup and detail chips still say 本局禁用.
 
 - **Reported**: 「同盟模拟时发送局内表情包失败」 — 点表情没有任何反应，气泡也不出现.
 - **Cause**: the wheel's cells are sent by their `click`. Once the finger drifts past `DRAG_SLOP_PX` (8 px) the viewport treats the press as a page swipe, and on touch Chrome fires **no click at all** for that gesture — `endDrag` swallowed it and only paged when the travel reached `SWIPE_PX` (40 px), so a 12 px tap did nothing. A mouse click never drifts that far, which is why only touch players saw it. (The server was never the problem: `g.emote` on a coop match — and on a version-hosted one — answers `ok` and broadcasts `m.emote`; checked against a running server.)

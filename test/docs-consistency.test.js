@@ -520,7 +520,7 @@ test('user playtest #6 (DESIGN §20): summons, skill triggers, blocking, push fo
   assert.match(sec(17), /\*\*revised by §20\.6\*\*/);
   assert.ok(!/the own battle's count stays on show as an upper bound tagged 联防中/.test(DESIGN), '§17.5: the frozen 联防 count is gone');
   assert.match(sec(8), /uniteLeft\? \/\* 联防: the leaker's enemies still standing/);
-  assert.match(sec(14), /`b\.progress \{ battleId, gt, killed, total, resolved\?, leaks\?, left\?, bossDmg\?, by\?, leaksBy\?, done\? \}`/);
+  assert.match(sec(14), /`b\.progress \{ battleId, gt, killed, total, resolved\?, leaks\?, left\?, bossDmg\?, by\?, leaksBy\?, ops\?, done\? \}`/);
   assert.match(doc('shared/protocol.js'), /leaksBy: \(v\) => isMap\(v, RESULT_LIMITS\.players, isId, \(x\) => isNum\(x, 0, 1e6\)\)/);
   assert.match(sec(6), /3 \*\*different\*\* free chess of tier `min\(level\+1, 6\)`/);
   assert.match(S20, /105 cards: 56 next-battle incl\. 源石虫·特训, 42 two-battle, 7 multi-round/);
@@ -667,9 +667,9 @@ test('playtest6b QA residuals (DESIGN §20.14): the held boss result, the cue be
   assert.match(s14, /it is \*\*held\*\* \(`f\.heldResult`/);
   assert.match(META, /waits for the budget instead \(`f\.heldResult`/);
   assert.match(s2014, /\*\*Fast boss kills handed over \(fixed\)\.\*\*/);
-  // the promotion cue between two preps (render/app.js promoBase) and the touch line (shopBar mergeHint)
+  // the promotion cue between two preps (render/app.js promoBase) and the touch line (ui/gameLogic/shop.js mergeHint)
   assert.match(doc('public/js/render/app.js'), /if \(prepPieces\.length\) promoBase = prepPieces;/);
-  assert.match(doc('public/js/ui/shopBar.js'), /export function mergeHint\(priv, chessId\)/);
+  assert.match(doc('public/js/ui/gameLogic/shop.js'), /export function mergeHint\(priv, chessId, getChess = \(\) => null\)/);
   assert.match(s2014, /`promoBase`/);
   assert.match(s2014, /可晋升：精锐干员将出现在作战区原位置/);
   assert.match(PLAYING, /详情卡里也会写明去向/);
@@ -875,12 +875,14 @@ test('the deliberate trigger deviation (DESIGN §21.29): six 重装 skills DEFAU
   assert.match(DESIGN, /every MANUAL 重装 skill, §21\.12 — but the six of the deliberate deviation, §21\.29/);
   assert.match(DESIGN, /\*\*partly reverted by §21\.29\*\*/);
   assert.match(DESIGN, /\| Six 重装 skills' trigger \(§21\.29\) \|/);
-  // the builder's table is per chess (灰毫 S1 is the generic skcom_atk_up[3]) and the data follows it
-  const bd = doc('tools/build-data.mjs');
-  assert.match(bd, /const TRIGGER_DEVIATIONS = Object\.freeze\(\{/);
-  for (const k of ["chess_char_1_04_a: { skchr_udflow_2: 'DEFAULT' },", "chess_char_1_20_a: { skchr_liskam_2: 'DEFAULT' },", "chess_char_2_18_a: { 'skcom_atk_up[3]': 'DEFAULT', skchr_ashlok_2: 'DEFAULT' },", "chess_char_5_08_a: { skchr_horn_2: 'DEFAULT', skchr_horn_3: 'DEFAULT' },", "chess_char_6_03_a: { skchr_yu_2: 'SKILL_RANGE' }"]) assert.ok(bd.includes(k), k);
+  // 0.4.0 moved the shared builder out of tools/build-data.mjs into server/plugins/officialUnitBuilder.js; the table is
+  // per charId now (灰毫 S1 is the generic skcom_atk_up[3]) and the data follows it
+  const builder = doc('server/plugins/officialUnitBuilder.js');
+  assert.match(doc('tools/build-data.mjs'), /createOfficialUnitBuilders\(/);
+  assert.match(builder, /const TRIGGER_DEVIATIONS = Object\.freeze\(\{/);
+  for (const k of ["char_4137_udflow: { skchr_udflow_2: 'DEFAULT' },", "char_107_liskam: { skchr_liskam_2: 'DEFAULT' },", "char_431_ashlok: { 'skcom_atk_up[3]': 'DEFAULT', skchr_ashlok_2: 'DEFAULT' },", "char_4039_horn: { skchr_horn_2: 'DEFAULT', skchr_horn_3: 'DEFAULT' },", "char_2026_yu: { skchr_yu_2: 'SKILL_RANGE' }"]) assert.ok(builder.includes(k), k);
   for (const id of ['chess_char_1_04_b', 'chess_char_2_18_b', 'chess_char_5_08_b']) {
-    for (const s of DATA.chess[id].skills.filter((x) => x.trigger.rawRule === 'TAKE_DAMAGE' && x.trigger.rule === 'DEFAULT')) assert.ok(bd.includes(s.skillId), `${id} ${s.skillId}`);
+    for (const s of DATA.chess[id].skills.filter((x) => x.trigger.rawRule === 'TAKE_DAMAGE' && x.trigger.rule === 'DEFAULT')) assert.ok(builder.includes(s.skillId), `${id} ${s.skillId}`);
   }
   // research 03 §1.4: the community summary is gone (promised on PR #12); the activity_table history and the deviation stay
   const r03 = doc('docs/research/03-operators.md');
@@ -895,7 +897,8 @@ test('the deliberate trigger deviation (DESIGN §21.29): six 重装 skills DEFAU
   assert.equal((t1.match(/trigger: 'DEFAULT',/g) || []).length, 1, "PR #12's kit line left (雷蛇 S2)");
   assert.ok(!/offensive skills activate when an enemy is in their skill range/.test(t1));
   assert.ok(!/documented for skillIndex 0/.test(t1));
-  assert.match(DATA_MD, /a deliberate deviation, `tools\/build-data\.mjs TRIGGER_DEVIATIONS`, DESIGN §21\.29/);
+  assert.match(DATA_MD, /`TRIGGER_DEVIATIONS` \(`server\/plugins\/officialUnitBuilder\.js`\)/);
+  assert.match(DATA_MD, /six of the deliberate deviation, DESIGN §21\.29/);
   assert.match(SIM, /the six of DESIGN §21\.29/);
   assert.match(PLAYING, /深巡、雷蛇的二技能，号角的二、三技能，灰毫的一、二技能按玩家反馈改为攻击范围内有敌人时就释放/);
   assert.match(doc('CHANGELOG.md'), /深巡、雷蛇的二技能，号角的二、三技能，灰毫的一、二技能改为攻击范围内有敌人时就释放/);
@@ -919,8 +922,11 @@ test('干员战斗语音 (DESIGN §21.30): the manifest data, the official prior
     else if (Array.isArray(x)) x.forEach(walk);
     else if (x && typeof x === 'object') Object.values(x).forEach(walk);
   };
+  // a line no source has: ArknightsAssets2 lacks 锡兰's CN_028 (作战中 4) in all four languages (checked 2026-11-03, DESIGN §37.93)
+  // 拜松 likewise has no CN_028 in the updated Windows client's voice packs or charword entries.
+  const SOURCE_GAPS = { char_348_ceylon: ['skill4'], char_325_bison: ['skill4'] };
   for (const id of charIds) {
-    for (const s of slots) assert.ok(voice[id][s], `${id}.${s}`);
+    for (const s of slots) if (!SOURCE_GAPS[id]?.includes(s)) assert.ok(voice[id][s], `${id}.${s}`);
     for (const s of prepOnly) assert.equal(voice[id][s], undefined, `${id}.${s} is not planned by default`);
     walk(voice[id]);
   }
@@ -1039,8 +1045,9 @@ test('the shop bar is one constant row and C folds it (DESIGN §21.33): the CSS,
   assert.ok(row > 0, `--shopbar-row: ${row}`);
   assert.match(shop, /\.shopbar__row \{\n {2}position: relative;[^}]*min-height: calc\(var\(--shopbar-row\) \+ \.2rem \+ 3px\);/);
   for (const sel of ['lvcard', 'scard']) assert.match(shop, new RegExp(`\\.${sel} \\{\\n(?:[^}]*\\n)* {2}position: relative;[^}]*height: var\\(--shopbar-row\\);`), sel);
-  assert.match(shop, /\.rwtag \{\n(?:[^}]*\n)* {2}min-height: 0; max-height: var\(--shopbar-row\); overflow: hidden;/);
-  assert.match(shop, /\.rwtag__later \{[^}]*flex: none; margin-top: auto;/);
+  // §21.32's clamped banner gave way to upstream's fixed-size tag (contain: size; --rw-k scales it with the bar)
+  assert.match(shop, /\.rwtag \{\n(?:[^}]*\n)* {2}order: 1; flex: none; width: 1\.56rem;[^}]*contain: size;/);
+  assert.match(shop, /\.rwtag__later \{[^}]*margin-top: calc\(\.04rem \* var\(--rw-k\)\);/);
   // the reserved band: HUD_REM's row content is that variable (the padding and borders are its own terms), so the
   // camera and the bar cannot drift apart
   const { HUD_REM } = await import('../public/js/ui/fieldHost.js');
@@ -1142,22 +1149,17 @@ test('the four reports of the round after 0.1.1 (DESIGN §21.35–§21.38): the 
   assert.match(PLAYING, /用已经生效过的拉普兰德「晋级」出来的精锐/);
   assert.ok(!/合成的精锐，本回合不再生效/.test(PLAYING), 'PLAYING: the old "the elite stays silent" rule is gone');
   assert.ok(!/an elite merged this round keeps the highest count of its copies/.test(doc('server/sim/content/garrisons/meta.js')));
-  // §21.36 — the strip's shape and the band it must keep
+  // §21.36 — the strip's shape: since 0.4.0/0.4.2 the bond styles live in screens/bond.css and the fork's bigger discs
+  // with the floating count badge are replaced by the official bondBoardIcon frames (.bslot .74rem wide, padding-top
+  // .18rem; the disc .52rem; the name .14rem) on a strip that starts at 1rem
   for (const re of [/盟约图标过小，数字和图标叠在一起影响阅读/, /--bslot-disc/, /HUD_REM\.bondStripBottom/, /122 px per bench tile/]) assert.match(s35, re);
   const game = doc('public/css/screens/game.css');
-  const disc = Number(/--bslot-disc: ([\d.]+)rem;/.exec(game)?.[1]);
-  const gap = Number(/\.bslot \.bond \{ --disc: var\(--bslot-disc\); gap: ([\d.]+)rem; \}/.exec(game)?.[1]);
-  const name = Number(/\.bslot \.bond__name \{ font-size: ([\d.]+)rem; font-weight: 500; line-height: ([\d.]+);/.exec(game)?.[2]);
-  const font = Number(/\.bslot \.bond__name \{ font-size: ([\d.]+)rem;/.exec(game)?.[1]);
-  assert.ok(disc > 0.52 && gap >= 0 && font > 0 && name > 0, `${disc} ${gap} ${font} ${name}`);
-  // §21.36 kept the strip's own box at the .52rem disc's `.52 + .05 + 1.5 × .14` = .78rem, so the band the camera
-  // measures could not grow. §21.39 spends exactly that height on the bigger discs — the box is pinned against its own
-  // arithmetic now (`--bslot-disc + gap + font × line-height`), and the e2e measures what the camera does with it
-  const box = disc + gap + font * name;
-  assert.ok(Math.abs(box - 0.865) < 0.005, `the strip's box ${box}rem is the .68 + .02 + .15 × 1.1 of §21.39`);
-  assert.match(game, /\.bslot__count \{\n {2}position: absolute; bottom: calc\(100% \+ var\(--bslot-disc\) \* \.12\); right: calc\(\(100% - var\(--bslot-disc\)\) \/ 2\);/);
-  assert.ok(!/\.bslot__count \{\n {2}position: absolute; top: -\.04rem; right: \.02rem;/.test(game), 'the chip left the disc');
-  assert.match(PLAYING, /圆盘\*\*上方\*\*的小方块（悬在圆盘外圈之上，不会挡住图标）里的 `在场\/下一档`/);
+  const bondCss = doc('public/css/screens/bond.css');
+  assert.match(bondCss, /\.bslot \{ position: relative; display: flex; flex-direction: column; align-items: center; width: \.74rem; padding-top: \.18rem; \}/);
+  assert.match(bondCss, /\.bslot \.bond \{ --disc: \.52rem; \}/);
+  assert.match(bondCss, /\.bslot \.bond__name \{ font-size: \.14rem; font-weight: 500;/);
+  assert.match(game, /\.gm__bonds \{ position: absolute; left: 1\.56rem; top: 1rem;/);
+  assert.match(PLAYING, /圆盘底板和外环使用官方的 `bondBoardIcon` 素材/);
   // §21.37 — the payout rule: the card's own key, code and docs
   for (const re of [/这些新敌人不应有赏金/, /planUnite/, /spawnChildren/, /enemyKey === card\.enemyKey/, /test\/match\/feedback1-bounty\.test\.js/]) assert.match(s36, re);
   // the merged code: upstream's stricter shape (§23.25 — spawnChildren clears the kill-bounty mods; the planner still
@@ -1175,7 +1177,7 @@ test('the four reports of the round after 0.1.1 (DESIGN §21.35–§21.38): the 
   assert.match(g, /toggleReadyRef\.current\(!L\.priv\.ready\); \/\/ readying asks twice/);
   assert.match(g, /readyBusy=\$\{readyBusy\} readyArmed=\$\{readyArmed\}/);
   const hud = doc('public/js/ui/hud.js');
-  assert.match(hud, /export function ReadyToggle\(\{ priv, onToggle, busy, readyCount, total, armed = false \}\)/);
+  assert.match(hud, /export function ReadyToggle\(\{ priv, onToggle, busy, readyCount, total, armed = false, pack = null, corner = false \}\)/);
   assert.match(hud, /\$\{ready \? t\('取消准备'\) : confirm \? t\('再点一次确认'\) : t\('准备就绪'\)\}/);
   assert.match(hud, /export function TopBar\(\{ pub, priv, conn, hud, total, drawer, onExit, onDrawer, onReady, readyBusy, readyArmed = false,/);
   assert.match(hud, /armed=\$\{readyArmed\} readyCount=\$\{readyCount\}/);
@@ -1187,51 +1189,40 @@ test('the four reports of the round after 0.1.1 (DESIGN §21.35–§21.38): the 
   assert.match(PLAYING, /\*\*准备就绪要点两次\*\*/);
 });
 
-test('the after-0.1.1 follow-up report (DESIGN §21.39): the member-count badge leaves the disc alone, code and docs agree', async () => {
+test('the after-0.1.1 follow-up report (DESIGN §21.39) is superseded by upstream 0.4.x official bond frames: code and docs agree', async () => {
   const s38 = DESIGN.slice(DESIGN.indexOf('### 21.39 '));
-  for (const re of [/图标仍被激活人数挡住/, /--bslot-disc/, /\.bslot__count/, /1\.30rem/, /2\.05rem/, /test\/ui\/playtest5-ui\.e2e\.test\.js/]) assert.match(s38, re);
+  for (const re of [/图标仍被激活人数挡住/, /--bslot-disc/, /\.bslot__count/, /1\.30rem/, /2\.05rem/]) assert.match(s38, re);
+  assert.match(s38, /v0\.4\.2 merge status/, 'the section records that upstream 0.4.x replaced the fork layout');
   const game = doc('public/css/screens/game.css');
-  // the discs grew again and the badge is anchored ABOVE them: `bottom: 100% + the ring's clearance`, its right edge on
-  // the disc's right edge (the slot's margin) — never the old top-right corner over the glyph
-  assert.match(game, /\.bslot \{ position: relative; display: flex; flex-direction: column; align-items: center; width: \.86rem; --bslot-disc: \.68rem; \}/);
-  assert.match(game, /\.bslot \.bond__name \{ font-size: \.15rem; font-weight: 500; line-height: 1\.1;/);
-  assert.match(game, /\.bslot__count \{\n {2}position: absolute; bottom: calc\(100% \+ var\(--bslot-disc\) \* \.12\); right: calc\(\(100% - var\(--bslot-disc\)\) \/ 2\);/);
-  assert.ok(!/\.bslot__count \{[^}]*top: -\.06rem/.test(game), 'the badge no longer hangs over the disc');
-  // the lift is larger than the tier ring's own overhang (.bond__ring: r = 46 of a 100-unit viewBox scaled to 120 % of the
-  // disc → its outer edge sits .082 of the disc above the disc's top, i.e. the badge clears ring, face and glyph)
-  assert.match(doc('public/css/components.css'), /\.bond__ring \{\n {2}position: absolute;\n {2}inset: calc\(var\(--disc\) \* -\.1\);\n {2}width: calc\(var\(--disc\) \* 1\.2\);/);
-  // the strip starts .09rem higher so the band the cameras measure does not move (measured 2.14rem, constant 2.16rem)
-  assert.match(game, /\.gm__bonds \{ position: absolute; left: 1\.56rem; top: 1\.27rem;/);
-  // phones: the discs grow too, the badge is the same shape, and the strip starts low enough (1.30rem) for the badge to
-  // clear the top bar's painted panel (40 px at 1rem = 40 px) while the fill camera still leaves every bench pad free —
-  // the band it makes is 2.05rem there, measured off the page by hudBands
+  const bondCss = doc('public/css/screens/bond.css');
+  assert.match(bondCss, /\.bslot \{ position: relative; display: flex; flex-direction: column; align-items: center; width: \.74rem; padding-top: \.18rem; \}/);
+  assert.match(bondCss, /\.bslot \.bond \{ --disc: \.52rem; \}/);
+  assert.match(game, /\.gm__bonds \{ position: absolute; left: 1\.56rem; top: 1rem;/);
   const devices = doc('public/css/devices.css');
-  assert.match(devices, /\.gm__bonds \{ top: 1\.30rem; \}/);
-  assert.match(devices, /\.bslot \{ width: \.78rem; --bslot-disc: \.62rem; \}/);
-  assert.match(devices, /\.bslot__count \{ font-size: \.12rem; line-height: 1\.2; bottom: calc\(100% \+ var\(--bslot-disc\) \* \.12\); right: calc\(\(100% - var\(--bslot-disc\)\) \/ 2\); \}/);
-  assert.match(devices, /1\.30 \+ \.62 \+ \.12 × 1\.1 = 2\.05rem/);
-  // the prep camera's fallback band still covers the deeper strip boxes (the measured desktop band is the 2.14rem it was)
-  assert.match(doc('public/js/ui/fieldHost.js'), /bondStripBottom: 2\.16,/);
-  assert.match(PLAYING, /圆盘\*\*上方\*\*的小方块/);
-  // the browser regression that measures it: face, glyph and ring uncovered, no top-bar overlap, the band and the camera
-  assert.match(doc('test/ui/playtest5-ui.e2e.test.js'), /the count badge leaves the disc, the glyph and the tier ring alone/);
+  assert.ok(!/\.bslot__count/.test(devices), 'no fork count-badge override on phones');
+  const { HUD_REM } = await import('../public/js/ui/fieldHost.js');
+  assert.equal(HUD_REM.bondStripBottom, 1.98);
+  assert.equal(HUD_REM.bondStripTop, 1);
 });
 
 test('a mode-off disc keeps the layers it holds and no 本局禁用 marker (DESIGN §21.40 / §21.62): code, doc and the sources agree', async () => {
   const s = DESIGN.slice(DESIGN.indexOf('### 21.40 '), DESIGN.indexOf('## 22. '));
   for (const re of [/灵知/, /谢拉格.*灵巧/, /随身身份牌/, /offBondCounts/, /test\/match\/layer-sources\.test\.js/, /test\/ui\/feedback1b-bonds\.test\.js/]) assert.match(s, re);
   const strip = doc('public/js/ui/bondStrip.js');
-  assert.match(strip, /if \(b\.off\) \{/);
-  assert.match(strip, /const layers = !rec\?\.noStack && Number\.isFinite\(b\.layers\) && b\.layers > 0 \? b\.layers : undefined;/);
-  assert.match(strip, /layers=\$\{layers\} members=\$\{b\.count \?\? 0\} goal=\$\{th\[th\.length - 1\] \?\? null\}/);
-  // §21.62 (2026-10-30): the off disc reads like any other — no ✕, no 本局禁用 label, an ordinary count badge
+  // §21.62 (2026-10-30), kept on top of upstream 0.4.x's structure: a mode-off disc is an ORDINARY disc — no `if (b.off)`
+  // branch, no disabled / red ✕, no is-off class, no 本局禁用 label, no struck name; its layers and member count show as
+  // usual, and only data-off="1" marks it for tests (the popup still explains 本局禁用)
+  assert.ok(!/if \(b\.off\) \{/.test(strip), 'the off disc has no special branch');
   assert.ok(!/bslot__off/.test(strip), 'the 本局禁用 label left the strip');
   assert.ok(!/disabled=\$\{true\}/.test(strip), 'no ✕ badge on an off disc');
-  assert.match(strip, /<span class=\$\{cx\('bslot__count', 'num', next == null && 'is-max'\)\}>/);
-  // the layer note is a translated msgid since 0.2.0 (its msgid keeps the fork's leading space)
-  assert.match(strip, /\$\{layers \? t\(' · \{layers\} 层', \{ layers \}\) : ''\}/);
-  // the popup already showed them (`层数 N`) — the strip is the one that hid the number
-  assert.match(strip, /\$\{t\('层数'\)\} <b class="num t-mint">\$\{layers\}<\/b>/);
+  assert.match(strip, /data-off=\$\{b\.off \? '1' : null\}/);
+  assert.match(strip, /layers=\$\{rec\?\.noStack \? undefined : total\}/);
+  // the layer note is a translated msgid since 0.2.0, and the popup shows the layers too
+  assert.match(strip, /<span style=\$\{`--bpop-layer-bg: \$\{uiBackground\('bondDetail\/bond_active_bg'\)\}`\}>\$\{t\('层数'\)\} <b class="num t-mint">\$\{layers\}<\/b>/);
+  // the shop / reward cards ignore offBonds (§21.62): a plain .scard__bond chip, no is-off class, no title
+  const shopBar = doc('public/js/ui/shopBar.js');
+  assert.ok(!/scard__bond[^`]*is-off/.test(shopBar), 'no struck bond tag on shop cards');
+  assert.match(shopBar, /<span key=\$\{b\} class="scard__bond"><\$\{BondGlyph\} bondId=\$\{b\}/);
   // and the sources are pinned by their own suite
   const src = doc('test/match/layer-sources.test.js');
   for (const re of [/chess_char_4_13_a/, /chess_char_6_19_a/, /chess_char_6_16_a/, /chess_item_1_04_e_a/]) assert.match(src, re);

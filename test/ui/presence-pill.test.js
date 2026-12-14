@@ -15,7 +15,7 @@ const read = (p) => readFileSync(path.join(ROOT, p), 'utf8');
 test('the server counts connected sessions and pushes the frame on every change', () => {
   const lobby = read('server/lobby.js');
   assert.match(lobby, /onlineCount\(\) \{/, 'one place computes the count');
-  assert.match(lobby, /for \(const s of this\.registry\.all\(\)\) if \(s\.connected\) n\+\+;/, 'a socket-less session is not online');
+  assert.match(lobby, /for \(const s of this\.registry\.all\?\.\(\) \?\? \[\]\) if \(s\.connected\) n\+\+;/, 'a socket-less session is not online');
   assert.match(lobby, /presenceFrame\(\)/);
   assert.match(lobby, /broadcastPresence\(\)/);
   assert.match(lobby, /info\.presence = \{ online: this\.onlineCount\(\) \}/, 'welcome carries it');
