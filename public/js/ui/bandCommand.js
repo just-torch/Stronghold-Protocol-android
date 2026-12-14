@@ -230,20 +230,29 @@ export function BandCommand({ command: c, priv, view, editable }) {
     aim.current = null;
   };
   useEffect(() => stopAim, []);
-  useEffect(() => { setDrag(false); pointer.current = null; stopAim(); }, [editable, c.effectId]);
+  useEffect(() => { setDrag(false); pointer.current = null; down.current = null; stopAim(); }, [editable, c.effectId]);
+  /** 按下后移动超过这个像素才算拖动（指令钮只有 .5rem 高；以前一碰就进拖动、松手又提示「请拖到高亮的有效目标」，
+   *  轻点误触很烦）。手指会抖，阈值取 10px；没超过阈值就只是点击，交给 button 的 onClick。 */
+  const DRAG_START_PX = 10;
+  const down = useRef(null);
   const start = e => {
     e.stopPropagation();
     if (e.button !== 0 || c.targetType === 'NO_TARGET') return;
     if (!canUse) { reject(); return; }
     e.preventDefault(); pointer.current = e.pointerId;
-    e.currentTarget.setPointerCapture(e.pointerId); setDrag(true);
-    const r = e.currentTarget.getBoundingClientRect();
-    stopAim();
-    aim.current = { el: aimLayer(), from: { x: r.left + r.width / 2, y: r.top + r.height / 2 }, hover: null, cards: [], frame: null, at: null };
+    down.current = { x: e.clientX, y: e.clientY };
+    e.currentTarget.setPointerCapture(e.pointerId);
   };
   const move = e => {
+    if (pointer.current !== e.pointerId) return;
+    if (!aim.current) {
+      const from = down.current;
+      if (!from || Math.hypot(e.clientX - from.x, e.clientY - from.y) < DRAG_START_PX) return;
+      const r = e.currentTarget.getBoundingClientRect();
+      setDrag(true);
+      aim.current = { el: aimLayer(), from: { x: r.left + r.width / 2, y: r.top + r.height / 2 }, hover: null, cards: [], frame: null, at: null };
+    }
     const a = aim.current;
-    if (!a || pointer.current !== e.pointerId) return;
     a.at = { x: e.clientX, y: e.clientY };
     if (a.frame != null) return;
     a.frame = requestAnimationFrame(() => {
@@ -258,8 +267,10 @@ export function BandCommand({ command: c, priv, view, editable }) {
   const finish = e => {
     if (pointer.current !== e.pointerId) return;
     e.stopPropagation(); pointer.current = null; setDrag(false);
+    const dragged = !!aim.current;
+    down.current = null;
     stopAim();
-    if (!canUse) return;
+    if (!canUse || !dragged) return; // 轻点：不是拖动，不提示「请拖到…」
     const target = targetAt(e.clientX, e.clientY);
     if (target) void send(target); else toast(t('请拖到高亮的有效目标'), 'warn');
   };
@@ -267,7 +278,7 @@ export function BandCommand({ command: c, priv, view, editable }) {
     <p>${commandStatus(c)}</p>${c.type === 'ACTIVE' ? html`<p>${c.targetType === 'NO_TARGET' ? t('点击使用') : t('拖动指令到高亮目标')}</p>` : null}</div>`}>
     <button type="button" class=${`band-command ${canUse ? '' : 'is-unavailable'} ${drag ? 'is-dragging' : ''}`}
       data-testid="band-command" aria-label=${t('指令')} aria-disabled=${!canUse} aria-busy=${busy}
-      onPointerDown=${start} onPointerMove=${move} onPointerUp=${finish} onPointerCancel=${() => { pointer.current = null; setDrag(false); stopAim(); }}
+      onPointerDown=${start} onPointerMove=${move} onPointerUp=${finish} onPointerCancel=${() => { pointer.current = null; down.current = null; setDrag(false); stopAim(); }}
       onClick=${e => { e.stopPropagation(); if (c.targetType === 'NO_TARGET') { if (canUse) void send({}); else reject(); } }}>
       <${BandIcon} bandId=${c.bandId} /><span><b>${t('指令')}${c.type === 'ACTIVE' ? ` · ${t('消耗 {n}', { n: c.currentCost })}` : ''}</b>
       <small>${commandStatus(c)}</small></span>

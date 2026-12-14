@@ -70,6 +70,9 @@ test('regulation HUD: click command, refusal state, and drag onto a highlighted 
     const piece = await c.page.waitForSelector(`.ff-piece[data-uid="${target.uid}"]`);
     const box = await piece.boundingBox(), button = await c.page.$('[data-testid="band-command"]'), start = await button.boundingBox();
     await c.page.mouse.move(start.x + start.width / 2, start.y + start.height / 2); await c.page.mouse.down();
+    // a press alone is not a drag any more (the chip has a 10px start threshold: a tap must not flash the highlights
+    // and warn 请拖到高亮的有效目标) — cross the threshold, then aim at the target
+    await c.page.mouse.move(start.x + start.width / 2 + 16, start.y + start.height / 2, { steps: 2 });
     await c.page.waitForSelector('.band-command.is-dragging');
     await c.page.mouse.move(box.x + box.width / 2, box.y + box.height / 2, { steps: 12 });
     // the aiming arrow follows the pointer and turns orange over the target (§37.201)

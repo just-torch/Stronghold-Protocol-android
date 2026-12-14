@@ -467,3 +467,12 @@
 .gm__bonds--pf .bond.is-active .bond__core { background: var(--pf-bond-on) center / 129% 129% no-repeat; box-shadow: none; }
 .gm__bonds--pf .bond.is-active .bond__icon { filter: brightness(0) invert(1); }
 .gm__bonds--pf .bond.is-active .bond__glyph { color: #fff; }
+
+/* Phone (short coarse screens): the official prefab top bar is taller than the hand-made 1rem one — .2rem padding +
+   the 34px ready button make .gtop 46px at the floored rem, while game.css places .gm__bonds at top: 1rem (40px).
+   The row therefore sat inside the bar (6px: the discs' tops behind the capsule). Keep the discs just below the
+   bar's painted box: 1.2rem leaves a 2px gap at 40px; the prep camera measures .gm__bonds (ui/fieldHost.js hudBands),
+   so it picks the new band up. Desktop keeps its 1rem (there the bar is 0.88rem high). */
+@media (max-height: 600px) and (pointer: coarse), (max-height: 600px) and (any-pointer: coarse) {
+  .gm.gm--reg .gm__bonds { top: 1.2rem; }
+}
